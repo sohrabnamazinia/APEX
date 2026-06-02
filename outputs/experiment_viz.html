@@ -1,0 +1,230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>APEX — experiment.py</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d1117; color: #e6edf3; font-family: 'Segoe UI', system-ui, sans-serif; padding: 32px; }
+  h1 { text-align: center; font-size: 1.6rem; color: #58a6ff; margin-bottom: 6px; }
+  .subtitle { text-align: center; color: #8b949e; font-size: 0.9rem; margin-bottom: 40px; }
+
+  .section-title {
+    font-size: 1.05rem; font-weight: 700; color: #f0f6fc;
+    border-left: 4px solid #58a6ff; padding-left: 12px;
+    margin: 36px 0 16px;
+  }
+
+  /* ── MAIN FLOW ── */
+  .main-flow {
+    display: flex; flex-direction: column; align-items: center; gap: 0; margin-bottom: 40px;
+  }
+  .flow-step {
+    width: 100%; max-width: 700px;
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+    padding: 18px 24px; position: relative;
+  }
+  .flow-step .fs-num {
+    position: absolute; top: -12px; left: 20px;
+    background: #388bfd; color: #fff; border-radius: 50%;
+    width: 24px; height: 24px; display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700;
+  }
+  .flow-step h3 { font-size: 0.92rem; font-weight: 700; margin-bottom: 6px; }
+  .flow-step p { font-size: 0.82rem; color: #8b949e; line-height: 1.6; }
+  .flow-step .fn-tag { font-family: monospace; font-size: 0.8rem; color: #79c0ff; }
+  .flow-arrow-down {
+    font-size: 1.6rem; color: #388bfd; line-height: 1; margin: 4px 0;
+  }
+
+  .step-apex { border-color: #a371f755; }
+  .step-apex h3 { color: #d2a8ff; }
+  .step-static { border-color: #388bfd55; }
+  .step-static h3 { color: #79c0ff; }
+  .step-save { border-color: #3fb95055; }
+  .step-save h3 { color: #3fb950; }
+  .step-load { border-color: #d2992255; }
+  .step-load h3 { color: #e3b341; }
+
+  /* ── FUNCTIONS ── */
+  .fn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+  @media (max-width: 700px) { .fn-grid { grid-template-columns: 1fr; } }
+
+  .fn-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px;
+  }
+  .fn-card h3 { font-size: 0.88rem; font-weight: 700; margin-bottom: 4px; }
+  .fn-card .fc-sig { font-family: monospace; font-size: 0.75rem; color: #8b949e; margin-bottom: 10px; }
+  .fn-card p { font-size: 0.82rem; color: #8b949e; line-height: 1.6; }
+
+  .io-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+  .io-tag {
+    font-size: 0.75rem; border-radius: 4px; padding: 2px 8px;
+    font-family: monospace;
+  }
+  .io-in { background: #388bfd22; border: 1px solid #388bfd55; color: #79c0ff; }
+  .io-out { background: #3fb95022; border: 1px solid #3fb95055; color: #3fb950; }
+
+  /* ── OUTPUT TABLE ── */
+  .out-table { width: 100%; border-collapse: collapse; margin-top: 4px; }
+  .out-table th { text-align: left; font-size: 0.75rem; color: #8b949e; text-transform: uppercase; letter-spacing: 0.05em; padding: 6px 10px; border-bottom: 1px solid #21262d; }
+  .out-table td { font-size: 0.8rem; padding: 8px 10px; border-bottom: 1px solid #21262d; vertical-align: top; }
+  .out-table tr:last-child td { border-bottom: none; }
+  .out-table .td-file { font-family: monospace; color: #79c0ff; }
+  .out-table .td-desc { color: #8b949e; }
+
+  /* ── PRINT COMPARISON ── */
+  .print-box {
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    padding: 16px 20px; font-family: monospace; font-size: 0.8rem; line-height: 1.8;
+    margin-top: 10px;
+  }
+  .pb-sep { color: #388bfd; }
+  .pb-label { color: #8b949e; }
+  .pb-val { color: #e6edf3; }
+  .pb-good { color: #3fb950; }
+  .pb-bad { color: #f85149; }
+  .pb-head { color: #d2a8ff; font-weight: 700; }
+</style>
+</head>
+<body>
+
+<h1>experiment.py</h1>
+<p class="subtitle">The top-level entry point — wires everything together and runs the full comparison</p>
+
+<!-- ══════ MAIN FLOW ══════ -->
+<div class="section-title">① main() — execution flow</div>
+
+<div class="main-flow">
+
+  <div class="flow-step step-load">
+    <div class="fs-num">1</div>
+    <h3>Load workflow</h3>
+    <p><span class="fn-tag">load_workflow("inputs/coding_workflow.json")</span><br>
+    Reads the JSON, constructs the <code style="color:#79c0ff">WorkflowDefinition</code> object — graph, task, context. This single object is passed to both evaluators.</p>
+  </div>
+  <div class="flow-arrow-down">↓</div>
+
+  <div class="flow-step step-load">
+    <div class="fs-num">2</div>
+    <h3>Initialise LLMs</h3>
+    <p>
+      <span class="fn-tag">get_examiner_llm()</span> → gpt-4o &nbsp;·&nbsp; evaluates the workflow<br>
+      <span class="fn-tag">get_workflow_llm()</span> → gpt-4o-mini &nbsp;·&nbsp; the system being tested<br>
+      Both passed to both evaluators — fair comparison.
+    </p>
+  </div>
+  <div class="flow-arrow-down">↓</div>
+
+  <div class="flow-step step-apex">
+    <div class="fs-num">3</div>
+    <h3>Run APEX</h3>
+    <p><span class="fn-tag">run_apex(workflow, examiner_llm, workflow_llm)</span><br>
+    Adaptive progressive examination — up to 5 rounds of targeted question generation, workflow execution, and EMA belief updates. Returns <code style="color:#d2a8ff">APEXOutput</code>.</p>
+  </div>
+  <div class="flow-arrow-down">↓</div>
+
+  <div class="flow-step step-static">
+    <div class="fs-num">4</div>
+    <h3>Run Static Baseline</h3>
+    <p><span class="fn-tag">run_static_eval(workflow, examiner_llm, workflow_llm)</span><br>
+    One-shot fixed rubric evaluation — 5 hardcoded tasks, all trajectories batched, single judge call. Returns a plain <code style="color:#79c0ff">dict</code>.</p>
+  </div>
+  <div class="flow-arrow-down">↓</div>
+
+  <div class="flow-step step-save">
+    <div class="fs-num">5</div>
+    <h3>Save outputs</h3>
+    <p><span class="fn-tag">save_outputs(run_dir, apex_result, static_result)</span><br>
+    Writes all JSON files + prints terminal comparison. Run folder is timestamped so nothing is ever overwritten.</p>
+  </div>
+
+</div>
+
+
+<!-- ══════ FUNCTIONS ══════ -->
+<div class="section-title">② Helper functions</div>
+
+<div class="fn-grid">
+
+  <div class="fn-card">
+    <h3 style="color:#e3b341;">load_workflow()</h3>
+    <div class="fc-sig">path: str → WorkflowDefinition</div>
+    <p>Reads <code>coding_workflow.json</code>, deserialises nodes, edges, task, and context into the <code>WorkflowDefinition</code> dataclass. The single source of truth for both evaluators.</p>
+    <div class="io-row">
+      <span class="io-in">inputs/coding_workflow.json</span>
+      <span class="io-out">WorkflowDefinition</span>
+    </div>
+  </div>
+
+  <div class="fn-card">
+    <h3 style="color:#3fb950;">save_outputs()</h3>
+    <div class="fc-sig">run_dir, apex_result, static_result → files</div>
+    <p>Creates the timestamped run folder and writes all output files. Builds the <code>comparison.json</code> summary in-line. Nothing from a previous run is touched.</p>
+    <div class="io-row">
+      <span class="io-in">APEXOutput</span>
+      <span class="io-in">static dict</span>
+      <span class="io-out">5 JSON files</span>
+    </div>
+  </div>
+
+  <div class="fn-card" style="grid-column: span 2;">
+    <h3 style="color:#d2a8ff;">print_comparison()</h3>
+    <div class="fc-sig">apex_result, static_result → terminal output</div>
+    <p>Prints the side-by-side APEX vs. static summary to the terminal at the end of the run. Shows rounds, exams, resolved leaves, avg uncertainty, and the 5 weakest assertions for each method. Pure display — no side effects.</p>
+    <div class="print-box">
+      <span class="pb-sep">═══════════════════════════════════════════════════</span><br>
+      <span class="pb-head">  RESULTS: APEX vs. STATIC EVALUATION</span><br>
+      <span class="pb-sep">═══════════════════════════════════════════════════</span><br>
+      <span class="pb-label">  Rounds run&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="pb-val">5</span><br>
+      <span class="pb-label">  Leaves resolved&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="pb-val">5 / 23</span><br>
+      <span class="pb-label">  Avg uncertainty (all)&nbsp;&nbsp;: </span><span class="pb-val">0.8821</span><br>
+      <span class="pb-label">  Weakest assertion&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="pb-bad">conf=0.380 — verifier edge cases</span><br>
+      <span class="pb-sep">───────────────────────────────────────────────────</span><br>
+      <span class="pb-label">  Static weakest&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;: </span><span class="pb-good">conf=1.000 — missed weakness ✗</span>
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ══════ OUTPUT FILES ══════ -->
+<div class="section-title">③ Files written by save_outputs()</div>
+
+<div style="background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;">
+  <table class="out-table">
+    <thead>
+      <tr><th>File</th><th>Written from</th><th>Contents</th></tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td class="td-file">apex_rubric_tree.json</td>
+        <td class="td-desc">apex_result.rubric_tree.to_dict()</td>
+        <td class="td-desc">Full rubric tree — every node, confidence, entropy, components</td>
+      </tr>
+      <tr>
+        <td class="td-file">apex_mappings.json</td>
+        <td class="td-desc">apex_result.mappings</td>
+        <td class="td-desc">Assertion → component map sorted by confidence ascending</td>
+      </tr>
+      <tr>
+        <td class="td-file">apex_rounds.json</td>
+        <td class="td-desc">apex_result.rounds</td>
+        <td class="td-desc">Per round: exam → questions → trajectories → assertion_scores</td>
+      </tr>
+      <tr>
+        <td class="td-file">static_result.json</td>
+        <td class="td-desc">static_result dict</td>
+        <td class="td-desc">One-shot scores for all leaf assertions</td>
+      </tr>
+      <tr>
+        <td class="td-file">comparison.json</td>
+        <td class="td-desc">built inline</td>
+        <td class="td-desc">Side-by-side summary: rounds, exams, resolved leaves, top-5 weakest per method</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+
+</body>
+</html>

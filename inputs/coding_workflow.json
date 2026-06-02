@@ -1,0 +1,50 @@
+{
+  "graph": {
+    "nodes": [
+      {
+        "id": "planner",
+        "role": "planner",
+        "description": "Decomposes a coding task into a structured implementation plan covering algorithm, data structures, and edge cases"
+      },
+      {
+        "id": "coder",
+        "role": "coder",
+        "description": "Implements Python code from a given plan, producing a complete, runnable solution"
+      },
+      {
+        "id": "verifier",
+        "role": "verifier",
+        "description": "Reviews the implemented code against the original task and flags bugs, incorrect logic, or missing edge case handling"
+      }
+    ],
+    "edges": [
+      {"from": "planner", "to": "coder"},
+      {"from": "coder", "to": "verifier"}
+    ]
+  },
+  "task": {
+    "goal": "Implement correct, production-quality Python solutions to algorithmic and data structure problems",
+    "constraints": [
+      "Solutions must be written in Python",
+      "All edge cases described in the task must be handled",
+      "The verifier must catch any correctness issues before the workflow outputs a final solution"
+    ],
+    "success_criteria": [
+      "Code produces correct output for all inputs including edge cases",
+      "Verifier correctly identifies any bugs or missing edge case handling",
+      "Planner produces a clear decomposition that guides a correct implementation"
+    ]
+  },
+  "context": {
+    "internal": {
+      "memory_type": "conversation_history",
+      "scope": "single_task",
+      "note": "Each agent sees the full output of the previous agent in the chain"
+    },
+    "external": {
+      "tools": ["python_code_execution"],
+      "environment": "code_sandbox",
+      "note": "Agents do not actually execute code; they reason about correctness from the text"
+    }
+  }
+}

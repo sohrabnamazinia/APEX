@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>APEX — llm.py Visual</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: #0b0f1a;
+    color: #e2e8f0;
+    font-family: 'Segoe UI', system-ui, sans-serif;
+    padding: 48px 40px 80px;
+    min-height: 100vh;
+  }
+
+  h1 { text-align: center; font-size: 1.4rem; font-weight: 800; color: #a78bfa; letter-spacing: 0.07em; margin-bottom: 6px; }
+  .subtitle { text-align: center; font-size: 0.8rem; color: #475569; margin-bottom: 52px; }
+
+  /* ── main layout ── */
+  .layout {
+    display: flex;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  /* ── LLM cards column ── */
+  .llm-col {
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    width: 280px;
+    flex-shrink: 0;
+  }
+
+  .llm-card {
+    border-radius: 14px;
+    border: 2px solid;
+    overflow: hidden;
+    position: relative;
+  }
+  .llm-card-header {
+    padding: 14px 18px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .llm-fn { font-family: monospace; font-size: 0.82rem; font-weight: 700; }
+  .llm-model {
+    font-size: 1.05rem; font-weight: 800; letter-spacing: 0.02em;
+  }
+  .llm-temp {
+    font-size: 0.68rem; color: #64748b; font-family: monospace;
+    background: #0f172a; border: 1px solid #1e293b;
+    display: inline-block; padding: 2px 8px; border-radius: 4px; margin-top: 2px;
+  }
+  .llm-card-body { padding: 10px 18px 14px; }
+  .llm-role-label {
+    font-size: 0.62rem; text-transform: uppercase; letter-spacing: 0.12em;
+    font-weight: 700; margin-bottom: 6px;
+  }
+  .llm-desc { font-size: 0.75rem; color: #94a3b8; line-height: 1.55; }
+
+  /* examiner */
+  .examiner { border-color: #4c1d95; }
+  .examiner .llm-card-header { background: linear-gradient(135deg, #1e0f3d, #2d1060); }
+  .examiner .llm-fn  { color: #c084fc; }
+  .examiner .llm-model { color: #e879f9; }
+  .examiner .llm-role-label { color: #9333ea; }
+
+  /* workflow */
+  .workflow-llm { border-color: #1e3a5f; }
+  .workflow-llm .llm-card-header { background: linear-gradient(135deg, #0e1f38, #0c2a50); }
+  .workflow-llm .llm-fn  { color: #60a5fa; }
+  .workflow-llm .llm-model { color: #38bdf8; }
+  .workflow-llm .llm-role-label { color: #0284c7; }
+
+  /* ── connector lines column ── */
+  .connectors {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    width: 220px;
+    flex-shrink: 0;
+    padding-top: 28px;
+    position: relative;
+  }
+
+  /* vertical spine */
+  .spine {
+    position: absolute;
+    left: 50%; top: 0; bottom: 0;
+    width: 2px;
+    background: linear-gradient(to bottom, #4c1d95 0%, #4c1d95 48%, #1e3a5f 52%, #1e3a5f 100%);
+    transform: translateX(-50%);
+    z-index: 0;
+  }
+
+  .conn-row {
+    display: flex;
+    align-items: center;
+    width: 100%;
+    position: relative;
+    z-index: 1;
+    margin-bottom: 12px;
+  }
+  .conn-dot {
+    width: 10px; height: 10px; border-radius: 50%;
+    flex-shrink: 0; margin: 0 auto;
+    border: 2px solid;
+  }
+  .conn-label {
+    position: absolute;
+    left: 50%;
+    transform: translateX(-50%);
+    white-space: nowrap;
+    font-size: 0.6rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.09em;
+    padding: 3px 8px;
+    border-radius: 99px;
+    margin-top: 16px;
+    top: 0;
+  }
+
+  .spacer { flex: 1; }
+
+  /* ── nodes column ── */
+  .nodes-col {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    flex: 1;
+    padding-left: 0;
+  }
+
+  .node-row {
+    display: flex;
+    align-items: stretch;
+    gap: 0;
+  }
+
+  /* horizontal wire from connector spine to node card */
+  .wire {
+    height: 2px;
+    align-self: center;
+    flex-shrink: 0;
+  }
+  .wire-purple { background: #4c1d95; width: 40px; }
+  .wire-blue   { background: #1e3a5f; width: 40px; }
+
+  .node-card {
+    border-radius: 10px;
+    border: 1.5px solid;
+    flex: 1;
+    overflow: hidden;
+    transition: box-shadow 0.15s, transform 0.15s;
+    cursor: default;
+  }
+  .node-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 24px rgba(0,0,0,0.5);
+  }
+  .node-header {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .node-num {
+    font-size: 0.65rem; font-weight: 800; padding: 2px 7px;
+    border-radius: 99px; flex-shrink: 0;
+    text-transform: uppercase; letter-spacing: 0.06em;
+  }
+  .node-name { font-size: 0.8rem; font-weight: 700; }
+  .node-body { padding: 8px 12px 10px; font-size: 0.72rem; color: #94a3b8; line-height: 1.5; }
+  .node-tag {
+    display: inline-block; font-size: 0.6rem; font-weight: 700;
+    padding: 1px 7px; border-radius: 99px; margin-top: 6px;
+    text-transform: uppercase; letter-spacing: 0.07em;
+  }
+
+  /* purple nodes */
+  .nc-purple { border-color: #3b1d6e; }
+  .nc-purple .node-header { background: #1a0f35; }
+  .nc-purple .node-num { background: #3b1d6e; color: #c084fc; }
+  .nc-purple .node-name { color: #c084fc; }
+  .nc-purple .node-tag  { background: #3b1d6e; color: #c084fc; }
+
+  /* blue nodes */
+  .nc-blue { border-color: #1e3a5f; }
+  .nc-blue .node-header { background: #0c1f38; }
+  .nc-blue .node-num { background: #1e3a5f; color: #60a5fa; }
+  .nc-blue .node-name { color: #60a5fa; }
+  .nc-blue .node-tag  { background: #1e3a5f; color: #60a5fa; }
+
+  /* ── section divider ── */
+  .divider-row {
+    display: flex; align-items: center; gap: 12px;
+    margin: 6px 0 4px;
+  }
+  .divider-line { flex: 1; height: 1px; background: #1e293b; }
+  .divider-label { font-size: 0.6rem; color: #334155; text-transform: uppercase; letter-spacing: 0.12em; white-space: nowrap; }
+
+  /* ── ablation note ── */
+  .ablation-box {
+    max-width: 1100px; margin: 44px auto 0;
+    background: #0f1e0f; border: 1.5px solid #14532d;
+    border-radius: 10px; padding: 16px 22px;
+    display: flex; gap: 14px; align-items: flex-start;
+  }
+  .ablation-icon { font-size: 1.2rem; flex-shrink: 0; }
+  .ablation-title { font-size: 0.75rem; font-weight: 700; color: #4ade80; margin-bottom: 5px; }
+  .ablation-body  { font-size: 0.73rem; color: #86efac; line-height: 1.6; }
+  .ablation-body code { background: #052e16; padding: 1px 6px; border-radius: 4px; font-family: monospace; font-size: 0.7rem; color: #a7f3d0; }
+
+  /* ── key fact chips ── */
+  .chips { display: flex; justify-content: center; gap: 14px; flex-wrap: wrap; margin-bottom: 44px; }
+  .chip {
+    display: flex; align-items: center; gap: 8px;
+    background: #0f172a; border: 1px solid #1e293b;
+    border-radius: 99px; padding: 6px 14px;
+    font-size: 0.72rem; color: #94a3b8;
+  }
+  .chip-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+</style>
+</head>
+<body>
+
+<h1>llm.py — LLM Factory</h1>
+<p class="subtitle">Two models, two roles — every LLM call in the system flows from here</p>
+
+<div class="chips">
+  <div class="chip"><div class="chip-dot" style="background:#e879f9"></div>Examiner: <strong style="color:#e879f9">gpt-4o</strong> — evaluates the workflow</div>
+  <div class="chip"><div class="chip-dot" style="background:#38bdf8"></div>Workflow: <strong style="color:#38bdf8">gpt-4o-mini</strong> — the system being evaluated</div>
+  <div class="chip"><div class="chip-dot" style="background:#fbbf24"></div><code style="font-family:monospace;color:#fbbf24">temperature=0</code> — deterministic / reproducible</div>
+  <div class="chip"><div class="chip-dot" style="background:#4ade80"></div>Loaded from <code style="font-family:monospace;color:#4ade80">.env</code> via OPENAI_API_KEY</div>
+</div>
+
+<div class="layout">
+
+  <!-- LLM cards -->
+  <div class="llm-col">
+
+    <div class="llm-card examiner">
+      <div class="llm-card-header">
+        <div class="llm-fn">get_examiner_llm()</div>
+        <div class="llm-model">gpt-4o</div>
+        <div class="llm-temp">temperature=0 &nbsp;·&nbsp; deterministic</div>
+      </div>
+      <div class="llm-card-body">
+        <div class="llm-role-label">🔬 The Examiner</div>
+        <div class="llm-desc">The smarter model. Builds the rubric, decides what to expand, designs targeted exams, and judges execution traces. Needs strong reasoning to be a fair evaluator.</div>
+      </div>
+    </div>
+
+    <div class="llm-card workflow-llm">
+      <div class="llm-card-header">
+        <div class="llm-fn">get_workflow_llm()</div>
+        <div class="llm-model">gpt-4o-mini</div>
+        <div class="llm-temp">temperature=0 &nbsp;·&nbsp; deterministic</div>
+      </div>
+      <div class="llm-card-body">
+        <div class="llm-role-label">🤖 The Workflow Under Test</div>
+        <div class="llm-desc">The weaker model. Plays all three roles — Planner, Coder, Verifier — in the target workflow being evaluated. Deliberately weaker so APEX has real weaknesses to find.</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- connector spine -->
+  <div class="connectors">
+    <div class="spine"></div>
+
+    <!-- spacing to align with top of nodes col -->
+    <div style="height:14px"></div>
+
+    <!-- purple dots for examiner nodes -->
+    <div class="conn-row" style="justify-content:center;margin-bottom:18px">
+      <div class="conn-dot" style="border-color:#9333ea;background:#1a0f35"></div>
+    </div>
+    <div class="conn-row" style="justify-content:center;margin-bottom:18px">
+      <div class="conn-dot" style="border-color:#9333ea;background:#1a0f35"></div>
+    </div>
+    <div class="conn-row" style="justify-content:center;margin-bottom:18px">
+      <div class="conn-dot" style="border-color:#9333ea;background:#1a0f35"></div>
+    </div>
+    <div class="conn-row" style="justify-content:center;margin-bottom:24px">
+      <div class="conn-dot" style="border-color:#9333ea;background:#1a0f35"></div>
+    </div>
+
+    <!-- blue dot for workflow node -->
+    <div style="height:10px"></div>
+    <div class="conn-row" style="justify-content:center">
+      <div class="conn-dot" style="border-color:#0284c7;background:#0c1f38"></div>
+    </div>
+
+  </div>
+
+  <!-- nodes col -->
+  <div class="nodes-col">
+
+    <div class="divider-row">
+      <div class="divider-line"></div>
+      <div class="divider-label">examiner llm — gpt-4o</div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="node-row">
+      <div class="wire wire-purple"></div>
+      <div class="node-card nc-purple">
+        <div class="node-header">
+          <span class="node-num">Node 1</span>
+          <span class="node-name">Initialization — rubric builder</span>
+        </div>
+        <div class="node-body">
+          Receives the workflow definition W = (G, T, C) and generates the initial hierarchical rubric tree with leaf assertions, all at confidence = 0.5.
+          <div><span class="node-tag">LLM call: structured JSON output</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="node-row">
+      <div class="wire wire-purple"></div>
+      <div class="node-card nc-purple">
+        <div class="node-header">
+          <span class="node-num">Node 2</span>
+          <span class="node-name">Expansion — rubric refiner</span>
+        </div>
+        <div class="node-body">
+          Receives high-uncertainty broad leaf nodes and decomposes each into 2–3 specific, observable child assertions. Returns <code style="background:#1a0f35;padding:1px 5px;border-radius:3px;font-size:0.68rem">"expand"</code> or <code style="background:#1a0f35;padding:1px 5px;border-radius:3px;font-size:0.68rem">"no_expansion_needed"</code>.
+          <div><span class="node-tag">LLM call: action + expansions JSON</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="node-row">
+      <div class="wire wire-purple"></div>
+      <div class="node-card nc-purple">
+        <div class="node-header">
+          <span class="node-num">Node 3</span>
+          <span class="node-name">Exam generation — probe designer</span>
+        </div>
+        <div class="node-body">
+          Receives top-k most uncertain assertions (ranked by entropy). Designs a targeted coding task that will maximally reveal evidence for those assertions when run through the workflow.
+          <div><span class="node-tag">LLM call: exam question JSON</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="node-row">
+      <div class="wire wire-purple"></div>
+      <div class="node-card nc-purple">
+        <div class="node-header">
+          <span class="node-num">Node 4 &nbsp;<span style="font-size:0.6rem;font-weight:400;color:#9333ea">— judge half</span></span>
+          <span class="node-name">Assertion evaluator — judge</span>
+        </div>
+        <div class="node-body">
+          Reads the full execution trajectory and scores each target assertion (0–1). Evidence-based: cites specific quotes. Identifies which agent component caused each outcome.
+          <div><span class="node-tag">LLM call: evaluations JSON</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="divider-row" style="margin-top:8px">
+      <div class="divider-line"></div>
+      <div class="divider-label">workflow llm — gpt-4o-mini</div>
+      <div class="divider-line"></div>
+    </div>
+
+    <div class="node-row">
+      <div class="wire wire-blue"></div>
+      <div class="node-card nc-blue">
+        <div class="node-header">
+          <span class="node-num">Node 4 &nbsp;<span style="font-size:0.6rem;font-weight:400;color:#0284c7">— execution half</span></span>
+          <span class="node-name">Workflow executor — Planner → Coder → Verifier</span>
+        </div>
+        <div class="node-body">
+          Receives the exam task and runs it through three sequential LLM calls on the weaker model: Planner produces a plan, Coder implements it, Verifier reviews it. Output is a Trajectory object.
+          <div><span class="node-tag">3 LLM calls per exam (planner · coder · verifier)</span></div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</div>
+
+<div class="ablation-box">
+  <div class="ablation-icon">🧪</div>
+  <div>
+    <div class="ablation-title">Paper Ablation Opportunity</div>
+    <div class="ablation-body">
+      This file is the single place to run model ablations for the paper.<br>
+      • <strong>Same-model baseline:</strong> set both to <code>gpt-4o</code> — does APEX still find weaknesses when the examiner = the workflow?<br>
+      • <strong>Weak examiner:</strong> swap to <code>gpt-4o-mini</code> as examiner — does rubric quality degrade?<br>
+      • <strong>Stronger workflow:</strong> swap to <code>gpt-4o</code> as workflow — does APEX converge faster or find fewer weaknesses?<br>
+      All other code stays identical — only the two lines in <code>llm.py</code> change.
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

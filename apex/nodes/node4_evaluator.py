@@ -1,0 +1,152 @@
+import json
+
+from langchain_core.messages import HumanMessage, SystemMessage
+from langchain_openai import ChatOpenAI
+
+from apex.models import APEXRound, ExamQuestion, RubricNode, RubricTree, Trajectory
+from apex.tools.belief_update import apply_ema_update
+from apex.tools.ranking import normalized_uncertainties
+from target_workflow.executor import execute_workflow
+
+SYSTEM = """You are an expert judge evaluating an LLM-based agentic workflow.
+
+You analyze complete execution trajectories — every agent message and output in the Planner→Coder→Verifier chain — to assess whether specific evaluation assertions hold.
+
+You are rigorous and evidence-based:
+- Scores must be grounded in observable trajectory content only
+- Surface-level plausibility is not enough: assess correctness, completeness, and quality critically
+- Pay close attention to edge cases: a correct main case with a missed edge case is a partial failure
+- Identify which specific agent (planner, coder, verifier) is most associated with each assertion"""
+
+PROMPT = """Evaluate the following assertions about a coding workflow based on its execution trajectory.
+
+EXAM TASK GIVEN TO THE WORKFLOW:
+{task_description}
+
+EXPECTED CORRECT BEHAVIOR:
+{expected_behavior}
+
+FULL EXECUTION TRAJECTORY:
+{trajectory}
+
+ASSERTIONS TO EVALUATE:
+{assertions_text}
+
+SCORING SCALE:
+  0.9-1.0  Strong evidence the assertion HOLDS (correct, complete behavior observed)
+  0.6-0.8  Moderate evidence it holds (mostly correct, minor gaps)
+  0.4-0.6  Ambiguous — insufficient or mixed evidence
+  0.2-0.4  Moderate evidence it FAILS (gaps or errors observed)
+  0.0-0.2  Strong evidence it fails (clear failure or omission observed)
+
+For each assertion:
+- Cite a specific quote or observation from the trajectory as evidence
+- Name the most associated workflow component (agent id: planner, coder, or verifier)
+
+OUTPUT: valid JSON only — no markdown, no prose.
+
+{{
+  "evaluations": [
+    {{
+      "assertion_id": "node_id",
+      "score": 0.0,
+      "evidence": "direct quote or specific observation from trajectory",
+      "associated_components": ["agent_id"]
+    }}
+  ]
+}}"""
+
+
+def _strip_fences(raw: str) -> str:
+    raw = raw.strip()
+    if raw.startswith("```"):
+        parts = raw.split("```")
+        raw = parts[1]
+        if raw.startswith("json"):
+            raw = raw[4:]
+    return raw.strip()
+
+
+def run_node4(
+    exam_questions: list[ExamQuestion],
+    tree: RubricTree,
+    round_number: int,
+    examiner_llm: ChatOpenAI,
+    workflow_llm: ChatOpenAI,
+) -> APEXRound:
+    trajectories: list[Trajectory] = []
+    all_updates: dict[str, float] = {}
+
+    for exam in exam_questions:
+        # Tool call: workflow execution — runs Planner → Coder → Verifier
+        trajectory = execute_workflow(exam, workflow_llm)
+        trajectories.append(trajectory)
+
+        target_nodes: list[RubricNode] = []
+        for aid in exam.target_assertion_ids:
+            node = tree.get(aid)
+            if node:
+                target_nodes.append(node)
+
+        if not target_nodes:
+            continue
+
+        assertions_text = "\n".join(
+            f"  [{n.id}] {n.assertion}" for n in target_nodes
+        )
+
+        prompt = PROMPT.format(
+            task_description=exam.task_description,
+            expected_behavior=exam.expected_behavior,
+            trajectory=trajectory.to_text(),
+            assertions_text=assertions_text,
+        )
+        response = examiner_llm.invoke(
+            [SystemMessage(content=SYSTEM), HumanMessage(content=prompt)]
+        )
+        raw = _strip_fences(response.content)
+
+        try:
+            data = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+
+        for ev in data.get("evaluations", []):
+            aid = ev.get("assertion_id")
+            if not aid:
+                continue
+            score = float(ev.get("score", 0.5))
+            evidence = ev.get("evidence", "")
+            components = ev.get("associated_components", [])
+
+            node = tree.get(aid)
+            if not node:
+                continue
+
+            # Tool call: EMA belief update
+            apply_ema_update(node, score)
+
+            if evidence:
+                node.evidence.append(f"[Round {round_number}] {evidence}")
+            for c in components:
+                if c not in node.components:
+                    node.components.append(c)
+
+            all_updates[aid] = score
+
+    tree.sync_internal_confidences()
+
+    # Normalize uncertainty across all current leaves so downstream reporting
+    # always works on a [0,1] scale relative to the current belief state.
+    # This does NOT change confidence values or affect ranking order.
+    all_leaves = tree.all_leaves()
+    norm_u = normalized_uncertainties(all_leaves)
+    for leaf in all_leaves:
+        leaf._normalized_uncertainty = norm_u.get(leaf.id, leaf.uncertainty)
+
+    return APEXRound(
+        round_number=round_number,
+        exam_questions=exam_questions,
+        trajectories=trajectories,
+        assertion_updates=all_updates,
+    )

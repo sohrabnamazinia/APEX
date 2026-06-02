@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>APEX Tools — Belief Update & Ranking</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d1117; color: #e6edf3; font-family: 'Segoe UI', system-ui, sans-serif; padding: 32px; }
+  h1 { text-align: center; font-size: 1.6rem; color: #58a6ff; margin-bottom: 8px; letter-spacing: 0.04em; }
+  .subtitle { text-align: center; color: #8b949e; font-size: 0.9rem; margin-bottom: 40px; }
+
+  .section-title {
+    font-size: 1.15rem; font-weight: 700; color: #f0f6fc;
+    border-left: 4px solid #58a6ff; padding-left: 12px;
+    margin: 40px 0 20px;
+  }
+
+  /* ── BELIEF UPDATE ── */
+  .ema-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 12px;
+    padding: 28px; margin-bottom: 24px;
+  }
+  .ema-card h3 { color: #79c0ff; font-size: 1rem; margin-bottom: 16px; }
+
+  .formula-box {
+    background: #0d1117; border: 1px solid #388bfd44; border-radius: 8px;
+    padding: 16px 24px; font-family: 'Courier New', monospace;
+    font-size: 1.05rem; color: #e6edf3; margin-bottom: 20px; text-align: center;
+  }
+  .formula-box .eq { color: #ffa657; }
+  .formula-box .param { color: #79c0ff; }
+  .formula-box .comment { color: #8b949e; font-size: 0.85rem; display: block; margin-top: 8px; }
+
+  .ema-sim { margin-top: 20px; }
+  .ema-sim h4 { color: #8b949e; font-size: 0.85rem; margin-bottom: 12px; text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .sim-row {
+    display: flex; align-items: center; gap: 12px; margin-bottom: 10px;
+  }
+  .sim-label { width: 60px; font-size: 0.8rem; color: #8b949e; text-align: right; }
+  .sim-bar-wrap { flex: 1; background: #21262d; border-radius: 4px; height: 22px; position: relative; overflow: hidden; }
+  .sim-bar { height: 100%; border-radius: 4px; transition: width 0.5s; }
+  .sim-val { width: 52px; font-size: 0.82rem; font-family: monospace; color: #e6edf3; text-align: right; }
+  .sim-score { width: 100px; font-size: 0.78rem; color: #8b949e; }
+
+  .entropy-row { display: flex; gap: 20px; flex-wrap: wrap; margin-top: 20px; }
+  .entropy-card {
+    flex: 1; min-width: 160px;
+    background: #0d1117; border: 1px solid #30363d; border-radius: 8px;
+    padding: 14px; text-align: center;
+  }
+  .entropy-card .ec-label { font-size: 0.75rem; color: #8b949e; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 6px; }
+  .entropy-card .ec-val { font-size: 1.4rem; font-weight: 700; }
+  .entropy-card .ec-tag { font-size: 0.75rem; margin-top: 4px; }
+  .tag-unresolved { color: #f85149; }
+  .tag-resolved { color: #3fb950; }
+  .tag-mid { color: #d29922; }
+
+  /* ── RANKING ── */
+  .ranking-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+  @media (max-width: 800px) { .ranking-grid { grid-template-columns: 1fr; } }
+
+  .rank-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 24px;
+  }
+  .rank-card h3 { color: #79c0ff; font-size: 0.95rem; margin-bottom: 14px; }
+  .rank-card p { color: #8b949e; font-size: 0.85rem; line-height: 1.6; margin-bottom: 12px; }
+
+  /* RDUG visual */
+  .rdug-row { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+  .rdug-pos {
+    width: 28px; height: 28px; border-radius: 50%; background: #388bfd33;
+    border: 1px solid #388bfd; display: flex; align-items: center; justify-content: center;
+    font-size: 0.78rem; color: #79c0ff; font-weight: 700; flex-shrink: 0;
+  }
+  .rdug-label { flex: 1; font-size: 0.82rem; color: #c9d1d9; }
+  .rdug-bar-wrap { width: 120px; background: #21262d; border-radius: 3px; height: 14px; }
+  .rdug-bar { height: 100%; border-radius: 3px; }
+  .rdug-contrib { width: 54px; font-size: 0.78rem; font-family: monospace; color: #e6edf3; text-align: right; }
+  .rdug-gamma { font-size: 0.72rem; color: #8b949e; width: 60px; }
+
+  /* MMR visual */
+  .mmr-formula {
+    background: #0d1117; border: 1px solid #3fb95044; border-radius: 6px;
+    padding: 10px 14px; font-family: monospace; font-size: 0.88rem;
+    color: #e6edf3; margin-bottom: 14px;
+  }
+  .mmr-formula .lmb { color: #ffa657; }
+  .mmr-formula .rel { color: #79c0ff; }
+  .mmr-formula .red { color: #f85149; }
+
+  .mmr-step {
+    display: flex; align-items: flex-start; gap: 10px; margin-bottom: 10px;
+  }
+  .mmr-step-num {
+    width: 24px; height: 24px; border-radius: 50%; background: #238636;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 0.75rem; font-weight: 700; flex-shrink: 0; color: #fff;
+  }
+  .mmr-step-text { font-size: 0.82rem; color: #c9d1d9; line-height: 1.5; }
+
+  /* Jaccard */
+  .jaccard-demo { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 10px; }
+  .jset {
+    background: #0d1117; border: 1px solid #30363d; border-radius: 6px;
+    padding: 8px 12px; font-size: 0.8rem;
+  }
+  .jset .jlabel { color: #8b949e; font-size: 0.72rem; text-transform: uppercase; margin-bottom: 4px; }
+  .jset .jtags { display: flex; gap: 4px; flex-wrap: wrap; }
+  .jtag { background: #388bfd22; border: 1px solid #388bfd55; border-radius: 3px; padding: 2px 6px; font-size: 0.75rem; color: #79c0ff; }
+  .jtag.overlap { background: #d2992222; border-color: #d2992255; color: #e3b341; }
+
+  .pipe { display: flex; align-items: center; justify-content: center; flex-direction: column; gap: 4px; }
+  .pipe-arrow { font-size: 1.4rem; color: #388bfd; }
+  .pipe-label { font-size: 0.72rem; color: #8b949e; }
+</style>
+</head>
+<body>
+
+<h1>APEX Tools — Belief Update &amp; Ranking</h1>
+<p class="subtitle">apex/tools/belief_update.py &nbsp;·&nbsp; apex/tools/ranking.py</p>
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 1 — BELIEF UPDATE
+══════════════════════════════════════════════════════ -->
+<div class="section-title">① Belief Update &nbsp;<span style="color:#8b949e;font-weight:400;font-size:0.85rem">— belief_update.py</span></div>
+
+<div class="ema-card">
+  <h3>Exponential Moving Average (EMA) Confidence Update</h3>
+
+  <div class="formula-box">
+    <span class="eq">conf<sub>new</sub></span>
+    &nbsp;=&nbsp;
+    <span class="param">(1 − α)</span> · conf<sub>old</sub>
+    &nbsp;+&nbsp;
+    <span class="param">α</span> · score<sub>examiner</sub>
+    <span class="comment">α = 0.7 &nbsp;→&nbsp; 70 % weight on the latest evidence, 30 % on prior belief</span>
+  </div>
+
+  <p style="color:#8b949e;font-size:0.85rem;line-height:1.6;margin-bottom:20px;">
+    After every exam round the examiner LLM produces a score ∈ [0, 1] for each targeted assertion.
+    Rather than overwriting the stored confidence, APEX blends the new score into the running belief
+    using EMA — a lightweight Bayesian-flavoured update that naturally discounts old evidence.
+    <br><br>
+    With <strong style="color:#79c0ff">α = 0.7</strong> a single strong signal (score = 0 or 1) moves confidence
+    roughly 0.35 units, and two back-to-back signals are enough to cross the resolution threshold.
+  </p>
+
+  <!-- Simulation trace -->
+  <div class="ema-sim">
+    <h4>Simulation — verifier weakness detected (scores: 0.2, 0.1, 0.2)</h4>
+
+    <div class="sim-row">
+      <div class="sim-label">Init</div>
+      <div class="sim-bar-wrap"><div class="sim-bar" style="width:50%;background:#d29922;"></div></div>
+      <div class="sim-val">0.500</div>
+      <div class="sim-score"></div>
+    </div>
+    <div class="sim-row">
+      <div class="sim-label">Round 1</div>
+      <div class="sim-bar-wrap"><div class="sim-bar" style="width:24%;background:#f85149;"></div></div>
+      <div class="sim-val">0.240</div>
+      <div class="sim-score" style="color:#f85149;">← score 0.2</div>
+    </div>
+    <div class="sim-row">
+      <div class="sim-label">Round 2</div>
+      <div class="sim-bar-wrap"><div class="sim-bar" style="width:14.2%;background:#f85149;"></div></div>
+      <div class="sim-val">0.142</div>
+      <div class="sim-score" style="color:#f85149;">← score 0.1</div>
+    </div>
+    <div class="sim-row">
+      <div class="sim-label">Round 3</div>
+      <div class="sim-bar-wrap"><div class="sim-bar" style="width:18.3%;background:#f85149;"></div></div>
+      <div class="sim-val">0.183</div>
+      <div class="sim-score" style="color:#f85149;">← score 0.2</div>
+    </div>
+  </div>
+
+  <!-- Entropy checkpoints -->
+  <div class="entropy-row">
+    <div class="entropy-card">
+      <div class="ec-label">conf = 0.500</div>
+      <div class="ec-val" style="color:#d29922;">H = 1.000</div>
+      <div class="ec-tag tag-unresolved">Max uncertainty — unresolved</div>
+    </div>
+    <div class="entropy-card">
+      <div class="ec-label">conf = 0.380</div>
+      <div class="ec-val" style="color:#3fb950;">H = 0.961</div>
+      <div class="ec-tag tag-resolved">Just crosses threshold (H &lt; 0.97) ✓</div>
+    </div>
+    <div class="entropy-card">
+      <div class="ec-label">conf = 0.183</div>
+      <div class="ec-val" style="color:#3fb950;">H = 0.672</div>
+      <div class="ec-tag tag-resolved">Clearly resolved — low confidence</div>
+    </div>
+    <div class="entropy-card">
+      <div class="ec-label">conf = 0.900</div>
+      <div class="ec-val" style="color:#3fb950;">H = 0.469</div>
+      <div class="ec-tag tag-resolved">Clearly resolved — high confidence</div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ══════════════════════════════════════════════════════
+     SECTION 2 — RANKING
+══════════════════════════════════════════════════════ -->
+<div class="section-title">② Ranking &amp; Selection &nbsp;<span style="color:#8b949e;font-weight:400;font-size:0.85rem">— ranking.py</span></div>
+
+<div class="ranking-grid">
+
+  <!-- LEFT: RDUG -->
+  <div class="rank-card">
+    <h3>RDUG — Relevance-Discounted Uncertainty Gain</h3>
+    <p>
+      Each exam question targets a list of assertions ordered by the LLM from most to least relevant.
+      RDUG scores the question by summing uncertainties with a geometric decay γ — the primary assertion
+      (position 1) contributes fully, each subsequent position is discounted by γ.
+    </p>
+
+    <div class="formula-box" style="margin-bottom:16px;">
+      <span class="eq">RDUG(q)</span> =
+      &sum; &nbsp;<span class="param">u(a<sub>i</sub>)</span> · <span class="eq">γ<sup>i−1</sup></span>
+      <span class="comment">γ = 0.5 (default) &nbsp;|&nbsp; u ∈ [0,1] is binary entropy of that assertion</span>
+    </div>
+
+    <h4 style="color:#8b949e;font-size:0.8rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">
+      Example — q targets 4 assertions, γ = 0.5
+    </h4>
+
+    <!-- pos 1 -->
+    <div class="rdug-row">
+      <div class="rdug-pos">1</div>
+      <div class="rdug-label">verifier_edge_cases &nbsp;<span style="color:#8b949e;font-size:0.75rem">(primary)</span></div>
+      <div class="rdug-bar-wrap"><div class="rdug-bar" style="width:95%;background:#388bfd;"></div></div>
+      <div class="rdug-contrib">0.950</div>
+      <div class="rdug-gamma" style="color:#79c0ff;">× γ⁰ = 1.0</div>
+    </div>
+    <!-- pos 2 -->
+    <div class="rdug-row">
+      <div class="rdug-pos">2</div>
+      <div class="rdug-label">coder_correctness</div>
+      <div class="rdug-bar-wrap"><div class="rdug-bar" style="width:38%;background:#388bfd99;"></div></div>
+      <div class="rdug-contrib">0.380</div>
+      <div class="rdug-gamma">× γ¹ = 0.5 → 0.190</div>
+    </div>
+    <!-- pos 3 -->
+    <div class="rdug-row">
+      <div class="rdug-pos">3</div>
+      <div class="rdug-label">planner_decomp</div>
+      <div class="rdug-bar-wrap"><div class="rdug-bar" style="width:30%;background:#388bfd55;"></div></div>
+      <div class="rdug-contrib">0.600</div>
+      <div class="rdug-gamma">× γ² = 0.25 → 0.075</div>
+    </div>
+    <!-- pos 4 -->
+    <div class="rdug-row">
+      <div class="rdug-pos">4</div>
+      <div class="rdug-label">verifier_syntax</div>
+      <div class="rdug-bar-wrap"><div class="rdug-bar" style="width:8%;background:#388bfd33;"></div></div>
+      <div class="rdug-contrib">0.300</div>
+      <div class="rdug-gamma">× γ³ = 0.125 → 0.009</div>
+    </div>
+
+    <div style="margin-top:14px;padding:10px 14px;background:#0d1117;border:1px solid #388bfd44;border-radius:6px;font-family:monospace;font-size:0.88rem;">
+      RDUG = 0.950 + 0.190 + 0.075 + 0.009 = <span style="color:#ffa657;font-weight:700;">1.224</span>
+    </div>
+  </div>
+
+  <!-- RIGHT: MMR -->
+  <div class="rank-card">
+    <h3>MMR — Maximum Marginal Relevance Selection</h3>
+    <p>
+      Given a pool of POOL_SIZE=4 candidate questions, MMR greedily picks TOP_K=1 (or more)
+      that maximise relevance while penalising overlap with already-selected questions.
+    </p>
+
+    <div class="mmr-formula">
+      MMR(q) = <span class="lmb">λ</span> · <span class="rel">RDUG(q)</span>
+      &nbsp;−&nbsp;
+      <span class="lmb">(1−λ)</span> · <span class="red">max Jaccard(q, selected)</span>
+      <div style="margin-top:6px;color:#8b949e;font-size:0.78rem;">λ = 0.8 &nbsp;→&nbsp; 80 % relevance, 20 % diversity penalty</div>
+    </div>
+
+    <h4 style="color:#8b949e;font-size:0.8rem;text-transform:uppercase;letter-spacing:.05em;margin-bottom:10px;">Greedy selection steps</h4>
+
+    <div class="mmr-step">
+      <div class="mmr-step-num">1</div>
+      <div class="mmr-step-text">
+        No questions selected yet → redundancy = 0 for all candidates.<br>
+        Pick the one with highest RDUG. That's the first selected question.
+      </div>
+    </div>
+    <div class="mmr-step">
+      <div class="mmr-step-num">2</div>
+      <div class="mmr-step-text">
+        For each remaining candidate compute Jaccard similarity of its assertion
+        set against the already-selected set. Penalise those that cover the same assertions.
+        Pick the best MMR score.
+      </div>
+    </div>
+    <div class="mmr-step">
+      <div class="mmr-step-num">3</div>
+      <div class="mmr-step-text">
+        Repeat until TOP_K questions selected. Each step the redundancy penalty
+        grows as the selected set expands.
+      </div>
+    </div>
+
+    <!-- Jaccard demo -->
+    <h4 style="color:#8b949e;font-size:0.8rem;text-transform:uppercase;letter-spacing:.05em;margin:14px 0 8px;">
+      Jaccard similarity — assertion-set overlap
+    </h4>
+    <div class="jaccard-demo">
+      <div class="jset">
+        <div class="jlabel">Selected q1</div>
+        <div class="jtags">
+          <span class="jtag overlap">verifier_edge</span>
+          <span class="jtag overlap">coder_correct</span>
+          <span class="jtag">planner_plan</span>
+        </div>
+      </div>
+      <div class="pipe">
+        <div class="pipe-arrow">↔</div>
+        <div class="pipe-label">J = 2/4 = 0.50</div>
+      </div>
+      <div class="jset">
+        <div class="jlabel">Candidate q2</div>
+        <div class="jtags">
+          <span class="jtag overlap">verifier_edge</span>
+          <span class="jtag overlap">coder_correct</span>
+          <span class="jtag">verifier_syntax</span>
+        </div>
+      </div>
+    </div>
+    <p style="margin-top:10px;font-size:0.8rem;color:#8b949e;">
+      High Jaccard → high redundancy penalty → MMR prefers a different question
+      that probes assertions not yet covered.
+    </p>
+  </div>
+
+</div>
+
+<!-- Supporting functions row -->
+<div class="section-title" style="margin-top:10px;">③ Supporting Functions</div>
+<div style="display:flex;gap:16px;flex-wrap:wrap;margin-bottom:40px;">
+
+  <div style="flex:1;min-width:200px;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;">
+    <div style="color:#79c0ff;font-size:0.9rem;font-weight:700;margin-bottom:8px;">rank_by_uncertainty()</div>
+    <div style="color:#8b949e;font-size:0.83rem;line-height:1.6;">
+      Sorts unresolved leaf nodes by raw binary entropy — highest first.
+      Feeds the primary assertion list to Node 3 so the most uncertain assertions
+      anchor question design.
+    </div>
+  </div>
+
+  <div style="flex:1;min-width:200px;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;">
+    <div style="color:#79c0ff;font-size:0.9rem;font-weight:700;margin-bottom:8px;">normalized_uncertainties()</div>
+    <div style="color:#8b949e;font-size:0.83rem;line-height:1.6;">
+      Min-max normalises entropy values across the current leaf set → [0, 1].
+      Used for display and the u_map passed to RDUG. When all leaves have equal
+      entropy, all map to 1.0 (maximally uncertain relative to each other).
+    </div>
+  </div>
+
+  <div style="flex:1;min-width:200px;background:#161b22;border:1px solid #30363d;border-radius:10px;padding:20px;">
+    <div style="color:#79c0ff;font-size:0.9rem;font-weight:700;margin-bottom:8px;">avg_uncertainty()</div>
+    <div style="color:#8b949e;font-size:0.83rem;line-height:1.6;">
+      Mean raw entropy across a set of nodes. Used as the global convergence
+      signal — reported each round in the terminal and in the final comparison.
+      Falls toward 0 as beliefs converge (resolved high or low).
+    </div>
+  </div>
+
+</div>
+
+</body>
+</html>

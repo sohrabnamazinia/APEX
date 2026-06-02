@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<title>APEX — Inputs &amp; Outputs</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: #0d1117; color: #e6edf3; font-family: 'Segoe UI', system-ui, sans-serif; padding: 32px; }
+  h1 { text-align: center; font-size: 1.6rem; color: #58a6ff; margin-bottom: 6px; letter-spacing: 0.04em; }
+  .subtitle { text-align: center; color: #8b949e; font-size: 0.9rem; margin-bottom: 40px; }
+
+  /* ── TOP FLOW ── */
+  .flow {
+    display: flex; align-items: center; justify-content: center;
+    gap: 0; flex-wrap: wrap; margin-bottom: 48px;
+  }
+  .flow-box {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px;
+    padding: 18px 24px; text-align: center; min-width: 160px;
+  }
+  .flow-box .fb-title { font-size: 0.85rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; margin-bottom: 6px; }
+  .flow-box .fb-sub { font-size: 0.78rem; color: #8b949e; }
+  .flow-arrow {
+    font-size: 2rem; color: #388bfd; padding: 0 12px; flex-shrink: 0;
+  }
+  .fb-in { border-color: #388bfd66; }
+  .fb-in .fb-title { color: #79c0ff; }
+  .fb-apex { border-color: #a371f7; background: #1c1433; }
+  .fb-apex .fb-title { color: #d2a8ff; }
+  .fb-out { border-color: #3fb95066; }
+  .fb-out .fb-title { color: #3fb950; }
+
+  /* ── SECTION TITLES ── */
+  .section-title {
+    font-size: 1.1rem; font-weight: 700; color: #f0f6fc;
+    border-left: 4px solid #58a6ff; padding-left: 12px;
+    margin: 36px 0 18px;
+  }
+
+  /* ── INPUT FILE ── */
+  .input-grid { display: grid; grid-template-columns: 1fr 2fr; gap: 20px; margin-bottom: 32px; }
+  @media (max-width: 760px) { .input-grid { grid-template-columns: 1fr; } }
+
+  .file-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px;
+  }
+  .file-card h3 { font-size: 0.9rem; font-weight: 700; margin-bottom: 4px; }
+  .file-card .fc-path { font-size: 0.75rem; color: #8b949e; font-family: monospace; margin-bottom: 14px; }
+  .file-card p { font-size: 0.83rem; color: #8b949e; line-height: 1.6; }
+
+  .schema-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
+  .schema-key { background: #21262d; border: 1px solid #388bfd44; border-radius: 4px; padding: 3px 9px; font-size: 0.78rem; font-family: monospace; color: #79c0ff; }
+  .schema-val { font-size: 0.78rem; color: #8b949e; display: flex; align-items: center; }
+
+  .wf-graph {
+    display: flex; align-items: center; justify-content: center; gap: 0; margin: 16px 0;
+  }
+  .wf-node {
+    background: #21262d; border: 1px solid #388bfd55; border-radius: 8px;
+    padding: 10px 16px; text-align: center; min-width: 90px;
+  }
+  .wf-node .wn-id { font-size: 0.85rem; font-weight: 700; color: #79c0ff; }
+  .wf-node .wn-role { font-size: 0.72rem; color: #8b949e; text-transform: uppercase; }
+  .wf-edge { font-size: 1.4rem; color: #388bfd; padding: 0 6px; }
+
+  /* ── OUTPUT FILES ── */
+  .output-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 18px; margin-bottom: 32px; }
+
+  .out-card {
+    background: #161b22; border: 1px solid #30363d; border-radius: 10px; padding: 20px;
+  }
+  .out-card .oc-header { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .oc-icon { width: 32px; height: 32px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 1rem; flex-shrink: 0; }
+  .oc-icon.json { background: #d2992233; }
+  .oc-icon.html { background: #388bfd22; }
+  .out-card h3 { font-size: 0.88rem; font-weight: 700; color: #e6edf3; }
+  .out-card .oc-path { font-size: 0.72rem; color: #8b949e; font-family: monospace; margin-bottom: 10px; }
+  .out-card p { font-size: 0.82rem; color: #8b949e; line-height: 1.6; }
+
+  .field-list { margin-top: 10px; }
+  .field-item { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 5px; }
+  .fi-key { font-size: 0.75rem; font-family: monospace; color: #79c0ff; background: #21262d; border-radius: 3px; padding: 1px 6px; flex-shrink: 0; }
+  .fi-desc { font-size: 0.78rem; color: #8b949e; }
+
+  /* run folder */
+  .run-folder {
+    background: #0d1117; border: 1px solid #388bfd33; border-radius: 8px;
+    padding: 10px 16px; margin-bottom: 18px; font-size: 0.83rem;
+  }
+  .run-folder .rf-title { color: #3fb950; font-family: monospace; margin-bottom: 6px; }
+  .run-folder .rf-sub { color: #8b949e; font-size: 0.75rem; }
+
+  /* comparison highlight */
+  .compare-row { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 24px; }
+  .compare-side { background: #161b22; border-radius: 10px; padding: 18px; }
+  .compare-side h4 { font-size: 0.88rem; font-weight: 700; margin-bottom: 12px; }
+  .cs-apex h4 { color: #d2a8ff; border-left: 3px solid #a371f7; padding-left: 8px; }
+  .cs-static h4 { color: #79c0ff; border-left: 3px solid #388bfd; padding-left: 8px; }
+  .stat-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 7px; border-bottom: 1px solid #21262d; padding-bottom: 7px; }
+  .stat-row:last-child { border-bottom: none; margin-bottom: 0; }
+  .stat-label { font-size: 0.8rem; color: #8b949e; }
+  .stat-val { font-size: 0.88rem; font-weight: 700; font-family: monospace; }
+  .val-green { color: #3fb950; }
+  .val-red { color: #f85149; }
+  .val-yellow { color: #d29922; }
+  .val-blue { color: #79c0ff; }
+</style>
+</head>
+<body>
+
+<h1>APEX — Inputs &amp; Outputs</h1>
+<p class="subtitle">What goes in, what comes out, and what every file contains</p>
+
+<!-- TOP FLOW -->
+<div class="flow">
+  <div class="flow-box fb-in">
+    <div class="fb-title">📄 Input</div>
+    <div class="fb-sub">coding_workflow.json<br>Workflow definition W</div>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-box fb-apex">
+    <div class="fb-title">⚙ APEX</div>
+    <div class="fb-sub">experiment.py<br>5 adaptive rounds</div>
+  </div>
+  <div class="flow-arrow">→</div>
+  <div class="flow-box fb-out">
+    <div class="fb-title">📁 Output</div>
+    <div class="fb-sub">outputs/run_TIMESTAMP/<br>6 files per run</div>
+  </div>
+</div>
+
+
+<!-- ══════ INPUT ══════ -->
+<div class="section-title">① Input &nbsp;<span style="color:#8b949e;font-size:0.8rem;font-weight:400">inputs/coding_workflow.json</span></div>
+
+<div class="input-grid">
+
+  <div class="file-card" style="border-color:#388bfd55;">
+    <h3 style="color:#79c0ff;">coding_workflow.json</h3>
+    <div class="fc-path">inputs/coding_workflow.json</div>
+    <p>The complete formal description of the target multi-agent workflow W = (G, T, C). This is the only thing APEX needs to start — it derives everything else (rubric, assertions, exams) from this file alone.</p>
+    <br>
+    <p>Three top-level keys:</p>
+    <div class="field-list" style="margin-top:10px;">
+      <div class="field-item"><span class="fi-key">graph</span><span class="fi-desc">Nodes (agents) + directed edges (who passes output to whom)</span></div>
+      <div class="field-item"><span class="fi-key">task</span><span class="fi-desc">Goal, constraints, and success criteria of the workflow</span></div>
+      <div class="field-item"><span class="fi-key">context</span><span class="fi-desc">Memory type, tool access, environment assumptions</span></div>
+    </div>
+  </div>
+
+  <div class="file-card" style="border-color:#388bfd55;">
+    <h3 style="color:#79c0ff;">Workflow Graph — G</h3>
+    <div class="fc-path">graph.nodes + graph.edges</div>
+
+    <div class="wf-graph">
+      <div class="wf-node">
+        <div class="wn-id">planner</div>
+        <div class="wn-role">Decomposes task into plan</div>
+      </div>
+      <div class="wf-edge">→</div>
+      <div class="wf-node">
+        <div class="wn-id">coder</div>
+        <div class="wn-role">Implements Python code</div>
+      </div>
+      <div class="wf-edge">→</div>
+      <div class="wf-node">
+        <div class="wn-id">verifier</div>
+        <div class="wn-role">Reviews &amp; flags bugs</div>
+      </div>
+    </div>
+
+    <div class="field-list">
+      <div class="field-item"><span class="fi-key">task.goal</span><span class="fi-desc">Implement correct, production-quality Python solutions</span></div>
+      <div class="field-item"><span class="fi-key">task.constraints</span><span class="fi-desc">Python only · all edge cases · verifier must catch issues</span></div>
+      <div class="field-item"><span class="fi-key">task.success_criteria</span><span class="fi-desc">Correct outputs · bugs identified · clear plan decomposition</span></div>
+      <div class="field-item"><span class="fi-key">context.internal</span><span class="fi-desc">Each agent sees full output of previous agent (conversation history)</span></div>
+      <div class="field-item"><span class="fi-key">context.external</span><span class="fi-desc">No actual code execution — agents reason about correctness from text</span></div>
+    </div>
+  </div>
+
+</div>
+
+
+<!-- ══════ OUTPUTS ══════ -->
+<div class="section-title">② Output Structure &nbsp;<span style="color:#8b949e;font-size:0.8rem;font-weight:400">outputs/run_YYYYMMDD_HHMMSS/</span></div>
+
+<div class="run-folder">
+  <div class="rf-title">📁 outputs/run_20260601_130916/</div>
+  <div class="rf-sub">Each experiment run creates a timestamped folder containing 5 JSON files + HTML visualisations. Nothing is ever overwritten.</div>
+</div>
+
+<div class="output-grid">
+
+  <!-- rubric tree -->
+  <div class="out-card">
+    <div class="oc-header">
+      <div class="oc-icon json">🌳</div>
+      <div>
+        <h3>apex_rubric_tree.json</h3>
+        <div class="oc-path">The full hierarchical rubric R after all rounds</div>
+      </div>
+    </div>
+    <p>Every node in the rubric tree — internal nodes (categories) and leaf nodes (assertions). For each leaf: final confidence, binary entropy, resolved status, and which components it was attributed to.</p>
+    <div class="field-list">
+      <div class="field-item"><span class="fi-key">id</span><span class="fi-desc">Unique assertion identifier</span></div>
+      <div class="field-item"><span class="fi-key">assertion</span><span class="fi-desc">Natural-language claim being evaluated</span></div>
+      <div class="field-item"><span class="fi-key">confidence</span><span class="fi-desc">Final EMA belief ∈ [0,1]</span></div>
+      <div class="field-item"><span class="fi-key">components</span><span class="fi-desc">Agent(s) responsible for this behaviour</span></div>
+      <div class="field-item"><span class="fi-key">children</span><span class="fi-desc">Sub-assertions if node was expanded in round 2+</span></div>
+    </div>
+  </div>
+
+  <!-- mappings -->
+  <div class="out-card">
+    <div class="oc-header">
+      <div class="oc-icon json">🗺</div>
+      <div>
+        <h3>apex_mappings.json</h3>
+        <div class="oc-path">Assertion → Component mapping M, sorted by confidence</div>
+      </div>
+    </div>
+    <p>The final output table of APEX. Each entry links an assertion to the workflow component(s) responsible, sorted ascending — weakest assertions (most likely failure points) at the top.</p>
+    <div class="field-list">
+      <div class="field-item"><span class="fi-key">assertion_id</span><span class="fi-desc">Links back to rubric tree node</span></div>
+      <div class="field-item"><span class="fi-key">assertion</span><span class="fi-desc">The claim text</span></div>
+      <div class="field-item"><span class="fi-key">associated_components</span><span class="fi-desc">["verifier"], ["coder"], etc.</span></div>
+      <div class="field-item"><span class="fi-key">final_confidence</span><span class="fi-desc">Sorted ascending — lowest first</span></div>
+    </div>
+  </div>
+
+  <!-- rounds -->
+  <div class="out-card">
+    <div class="oc-header">
+      <div class="oc-icon json">🔄</div>
+      <div>
+        <h3>apex_rounds.json</h3>
+        <div class="oc-path">Full trace of every exam round</div>
+      </div>
+    </div>
+    <p>Complete audit trail. For every round: the exam questions generated, the full agent trajectory (planner → coder → verifier outputs), and the assertion confidence updates that resulted.</p>
+    <div class="field-list">
+      <div class="field-item"><span class="fi-key">round</span><span class="fi-desc">Round number 1..5</span></div>
+      <div class="field-item"><span class="fi-key">exams[].task</span><span class="fi-desc">The coding problem given to the workflow</span></div>
+      <div class="field-item"><span class="fi-key">exams[].trajectory</span><span class="fi-desc">Step-by-step agent outputs (agent, type, content)</span></div>
+      <div class="field-item"><span class="fi-key">assertion_updates</span><span class="fi-desc">Map of assertion_id → new confidence after this round</span></div>
+    </div>
+  </div>
+
+  <!-- static result -->
+  <div class="out-card">
+    <div class="oc-header">
+      <div class="oc-icon json">📊</div>
+      <div>
+        <h3>static_result.json</h3>
+        <div class="oc-path">Baseline one-shot evaluation results</div>
+      </div>
+    </div>
+    <p>Output from the static evaluator baseline. Runs a fixed rubric once with aggregated trajectories — no adaptation, no targeted probing. Used as the comparison point against APEX.</p>
+    <div class="field-list">
+      <div class="field-item"><span class="fi-key">total_tasks_run</span><span class="fi-desc">Number of tasks in the fixed batch (5)</span></div>
+      <div class="field-item"><span class="fi-key">leaf_scores</span><span class="fi-desc">Per-assertion confidence from a single pass</span></div>
+      <div class="field-item"><span class="fi-key">score</span><span class="fi-desc">Flat score per assertion — no convergence, no uncertainty tracking</span></div>
+    </div>
+  </div>
+
+  <!-- comparison -->
+  <div class="out-card" style="grid-column: span 2; border-color: #a371f733;">
+    <div class="oc-header">
+      <div class="oc-icon json" style="background:#a371f722;">⚖</div>
+      <div>
+        <h3 style="color:#d2a8ff;">comparison.json</h3>
+        <div class="oc-path">Side-by-side APEX vs. Static summary</div>
+      </div>
+    </div>
+
+    <div class="compare-row">
+      <div class="compare-side cs-apex">
+        <h4>APEX (last run)</h4>
+        <div class="stat-row"><span class="stat-label">Rounds run</span><span class="stat-val val-blue">5</span></div>
+        <div class="stat-row"><span class="stat-label">Total exams</span><span class="stat-val val-blue">5</span></div>
+        <div class="stat-row"><span class="stat-label">Total leaves</span><span class="stat-val val-blue">23</span></div>
+        <div class="stat-row"><span class="stat-label">Resolved leaves</span><span class="stat-val val-yellow">5 / 23</span></div>
+        <div class="stat-row"><span class="stat-label">Weakest assertion conf</span><span class="stat-val val-red">0.500 — verifier weakness</span></div>
+      </div>
+      <div class="compare-side cs-static">
+        <h4>Static Baseline (last run)</h4>
+        <div class="stat-row"><span class="stat-label">Tasks run</span><span class="stat-val val-blue">5</span></div>
+        <div class="stat-row"><span class="stat-label">Assertions scored</span><span class="stat-val val-blue">11</span></div>
+        <div class="stat-row"><span class="stat-label">No uncertainty tracking</span><span class="stat-val" style="color:#8b949e;">—</span></div>
+        <div class="stat-row"><span class="stat-label">No adaptive rounds</span><span class="stat-val" style="color:#8b949e;">—</span></div>
+        <div class="stat-row"><span class="stat-label">Weakest assertion conf</span><span class="stat-val val-green">1.000 — missed weakness ✗</span></div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- HTML vizs -->
+<div class="section-title">③ Visualisation Files &nbsp;<span style="color:#8b949e;font-size:0.8rem;font-weight:400">outputs/*.html</span></div>
+
+<div class="output-grid" style="grid-template-columns: repeat(auto-fill, minmax(220px,1fr));">
+  <div class="out-card">
+    <div class="oc-header"><div class="oc-icon html">🌐</div><div><h3>rubric_viz.html</h3></div></div>
+    <p>Interactive rubric tree — confidence bars, resolved/unresolved badges, colour-coded by agent component.</p>
+  </div>
+  <div class="out-card">
+    <div class="oc-header"><div class="oc-icon html">🌐</div><div><h3>mappings_viz.html</h3></div></div>
+    <p>Assertion → component table with sortable columns and filter by agent. Shows final confidence for every leaf.</p>
+  </div>
+  <div class="out-card">
+    <div class="oc-header"><div class="oc-icon html">🌐</div><div><h3>rounds_viz.html</h3></div></div>
+    <p>Timeline of all exam rounds — task given, full agent trajectory, and confidence updates per round.</p>
+  </div>
+  <div class="out-card">
+    <div class="oc-header"><div class="oc-icon html">🌐</div><div><h3>models_viz.html</h3></div></div>
+    <p>Two-column data model map — all dataclasses (RubricNode, ExamQuestion, APEXRound, etc.) with fields and relationships.</p>
+  </div>
+  <div class="out-card">
+    <div class="oc-header"><div class="oc-icon html">🌐</div><div><h3>llm_viz.html</h3></div></div>
+    <p>LLM factory diagram — examiner vs. workflow LLM, which nodes use which, temperature and model settings.</p>
+  </div>
+  <div class="out-card">
+    <div class="oc-header"><div class="oc-icon html">🌐</div><div><h3>tools_viz.html</h3></div></div>
+    <p>Belief update (EMA) and ranking (RDUG + MMR) — formulas, worked examples, supporting functions.</p>
+  </div>
+</div>
+
+</body>
+</html>

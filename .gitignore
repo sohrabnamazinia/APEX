@@ -1,0 +1,12 @@
+# Python
+__pycache__/
+*.py[cod]
+
+# Environment
+.env
+
+# macOS
+.DS_Store
+
+# Experiment outputs
+outputs/run_*/
