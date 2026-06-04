@@ -89,7 +89,7 @@ def run_node2(
       - no unresolved leaves remain
     """
     if budget_exhausted:
-        return tree, True
+        return tree, False  # skip expansion but still allow Node 3 + 4 to run
     if not tree.unresolved_leaves():
         return tree, True
 

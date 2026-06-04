@@ -4,7 +4,9 @@ from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
 from apex.models import APEXRound, ExamQuestion, RubricNode, RubricTree, Trajectory
-from apex.tools.belief_update import apply_ema_update
+from apex.tools.belief_update import EMA_ALPHA, apply_ema_update
+
+GAMMA = 0.5  # position decay — same γ as RDUG in ranking
 from apex.tools.ranking import normalized_uncertainties
 from target_workflow.executor import execute_workflow
 
@@ -38,6 +40,14 @@ SCORING SCALE:
   0.4-0.6  Ambiguous — insufficient or mixed evidence
   0.2-0.4  Moderate evidence it FAILS (gaps or errors observed)
   0.0-0.2  Strong evidence it fails (clear failure or omission observed)
+
+IMPORTANT — both extremes are informative, not just high scores:
+- If you observe CLEAR SUPPORT for an assertion, score it 0.9-1.0 confidently.
+  Do not hedge toward 0.5 out of caution.
+- If you observe CLEAR CONTRADICTION or failure, score it 0.0-0.2 confidently.
+  A definitive low score is just as valuable as a high one — both resolve uncertainty.
+- Only score 0.4-0.6 when evidence is genuinely mixed or absent.
+  Avoid clustering near 0.5 — that means no information was gained.
 
 For each assertion:
 - Cite a specific quote or observation from the trajectory as evidence
@@ -82,6 +92,11 @@ def run_node4(
         trajectory = execute_workflow(exam, workflow_llm)
         trajectories.append(trajectory)
 
+        # Build position index from the ordered target list (position 0 = primary)
+        position_of: dict[str, int] = {
+            aid: i for i, aid in enumerate(exam.target_assertion_ids)
+        }
+
         target_nodes: list[RubricNode] = []
         for aid in exam.target_assertion_ids:
             node = tree.get(aid)
@@ -123,8 +138,12 @@ def run_node4(
             if not node:
                 continue
 
-            # Tool call: EMA belief update
-            apply_ema_update(node, score)
+            # Tool call: position-weighted EMA belief update
+            # alpha decays by γ^i so the primary assertion (i=0) gets full
+            # update strength and secondary assertions get progressively less.
+            pos = position_of.get(aid, len(exam.target_assertion_ids))
+            weighted_alpha = EMA_ALPHA * (GAMMA ** pos)
+            apply_ema_update(node, score, alpha=weighted_alpha)
 
             if evidence:
                 node.evidence.append(f"[Round {round_number}] {evidence}")

@@ -7,7 +7,7 @@ from apex.nodes.node3_exam_generation import run_node3
 from apex.nodes.node4_evaluator import run_node4
 from apex.tools.ranking import avg_uncertainty
 
-MAX_ROUNDS = 5
+MAX_ROUNDS = 2
 
 
 def run_apex(
@@ -21,6 +21,7 @@ def run_apex(
 
     rounds: list[APEXRound] = []
     total_exams = 0
+    all_previous_questions: list = []
 
     for round_num in range(1, MAX_ROUNDS + 1):
         print(f"\n=== APEX Node 2: Round {round_num} — expansion check ===")
@@ -32,7 +33,7 @@ def run_apex(
             break
 
         print(f"\n=== APEX Node 3: Round {round_num} — exam generation ===")
-        exams = run_node3(tree, workflow, round_num, examiner_llm)
+        exams = run_node3(tree, workflow, round_num, examiner_llm, previous_questions=all_previous_questions)
         if not exams:
             print("  → No exams generated. Stopping.")
             break
@@ -45,6 +46,7 @@ def run_apex(
         apex_round = run_node4(exams, tree, round_num, examiner_llm, workflow_llm)
         rounds.append(apex_round)
         total_exams += len(exams)
+        all_previous_questions.extend(exams)
 
         _print_tree_status(tree, round_num)
 

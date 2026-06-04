@@ -1,5 +1,6 @@
 import json
 import uuid
+from typing import Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
@@ -28,17 +29,25 @@ ALL UNRESOLVED ASSERTIONS — after designing each question, list ALL assertions
 plausibly provide evidence for, in descending order of relevance to that question:
 {all_assertions}
 
+PREVIOUSLY ASKED TASKS — do NOT repeat or closely paraphrase any of these:
+{previous_tasks}
+
 EXAM DESIGN RULES:
 1. Distribute questions across different primary assertions — maximise diversity
+   and never reuse a problem type already covered in previous rounds.
 2. Each task is a self-contained Python coding problem
 3. Design each task to stress-test its primary assertion:
    - Edge-case assertion  → include tricky edge cases the verifier might miss
    - Planning assertion   → make task complex enough to require good decomposition
    - Verification assertion → introduce subtle bugs a weak verifier would pass
-4. target_assertion_ids: list ALL affected assertions, PRIMARY FIRST, then others
-   in descending relevance. Order matters — it is used for scoring.
-5. Be generous with secondary targets — if a task involves edge cases it touches
-   every edge-case assertion across all agents.
+4. target_assertion_ids: list ALL assertions this question could provide ANY signal
+   about — even indirectly. Primary first, then everything else in descending
+   relevance. Order matters — it is used for scoring. When in doubt, include it.
+5. Be very generous with secondary targets — coordination, transitions, and
+   agent-specific assertions are almost always partially evidenced by any task.
+   A question about edge cases touches edge_case assertions for planner, coder,
+   AND verifier. A question with subtle bugs touches all bug_detection and
+   logic_check assertions. Default to including rather than excluding.
 6. Write expected_behavior precisely — the judge uses this to score all targets.
 
 OUTPUT: valid JSON only — no markdown, no prose.
@@ -54,7 +63,7 @@ OUTPUT: valid JSON only — no markdown, no prose.
   ]
 }}"""
 
-TOP_K = 1       # questions selected per round after MMR
+TOP_K = 2       # questions selected per round after MMR
 POOL_SIZE = 4   # candidate questions generated before MMR selection
 MMR_LAMBDA = 0.8  # 0.8 = heavily favour relevance, 0.2 = penalise redundancy
 
@@ -74,6 +83,7 @@ def run_node3(
     workflow: WorkflowDefinition,
     round_number: int,
     llm: ChatOpenAI,
+    previous_questions: Optional[list[ExamQuestion]] = None,
 ) -> list[ExamQuestion]:
     unresolved = tree.unresolved_leaves()
     if not unresolved:
@@ -98,11 +108,19 @@ def run_node3(
         for n in ranked
     )
 
+    if previous_questions:
+        prev_text = "\n".join(
+            f"  - {q.task_description[:120]}" for q in previous_questions
+        )
+    else:
+        prev_text = "  (none — this is the first round)"
+
     prompt = PROMPT.format(
         pool_size=POOL_SIZE,
         workflow_summary=workflow.to_summary(),
         primary_assertions=primary_text,
         all_assertions=all_text,
+        previous_tasks=prev_text,
         round=round_number,
         n="{n}",
     )

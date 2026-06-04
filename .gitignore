@@ -8,5 +8,6 @@ __pycache__/
 # macOS
 .DS_Store
 
-# Experiment outputs
-outputs/run_*/
+# Experiment outputs and inputs
+outputs/
+inputs/

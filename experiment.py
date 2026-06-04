@@ -14,9 +14,7 @@ from apex.models import (
     WorkflowDefinition,
     WorkflowGraph,
 )
-from apex.runner import run_apex
-from apex.tools.ranking import avg_uncertainty
-from static_eval.evaluator import run_static_eval
+from static_eval.llm_baseline import run_llm_baseline
 
 
 def load_workflow(path: str) -> WorkflowDefinition:
@@ -29,7 +27,8 @@ def load_workflow(path: str) -> WorkflowDefinition:
     return WorkflowDefinition(graph=graph, task=task, context=context)
 
 
-def save_outputs(run_dir: str, apex_result, static_result: dict) -> None:
+def save_outputs_apex(run_dir: str, apex_result, static_result: dict) -> None:
+    """Kept for reference — not used in LLM baseline mode."""
     os.makedirs(run_dir, exist_ok=True)
 
     with open(os.path.join(run_dir, "apex_rubric_tree.json"), "w") as f:
@@ -122,7 +121,8 @@ def save_outputs(run_dir: str, apex_result, static_result: dict) -> None:
     print(f"\nAll outputs saved → {run_dir}/")
 
 
-def print_comparison(apex_result, static_result: dict) -> None:
+def print_comparison_apex(apex_result, static_result: dict) -> None:
+    """Kept for reference — not used in LLM baseline mode."""
     SEP = "=" * 65
     print(f"\n{SEP}")
     print("  RESULTS: APEX vs. STATIC EVALUATION")
@@ -179,25 +179,35 @@ def print_comparison(apex_result, static_result: dict) -> None:
 
 def main() -> None:
     workflow = load_workflow("inputs/coding_workflow.json")
-    examiner_llm = get_examiner_llm()    # gpt-4o  — evaluates the workflow
-    workflow_llm = get_workflow_llm()    # gpt-4o-mini — the system being evaluated
+    examiner_llm = get_examiner_llm()
+    workflow_llm = get_workflow_llm()
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     run_dir = os.path.join("outputs", f"run_{timestamp}")
+    os.makedirs(run_dir, exist_ok=True)
 
     print("╔══════════════════════════════════════════════════════════╗")
-    print("║         APEX Experiment — Coding Workflow Evaluation     ║")
-    print("║  Examiner: gpt-4o   |   Target workflow: gpt-4o-mini    ║")
+    print("║  Single-Pass LLM Evaluation — Coding Workflow           ║")
+    print("║  Examiner: gpt-4o   |   Target workflow: gpt-4o-mini   ║")
     print("╚══════════════════════════════════════════════════════════╝")
 
-    apex_result = run_apex(workflow, examiner_llm, workflow_llm)
+    result = run_llm_baseline(workflow, examiner_llm, workflow_llm, k=4)
 
-    print("\n" + "─" * 65)
-    print("Running Static Evaluation baseline...")
-    static_result = run_static_eval(workflow, examiner_llm, workflow_llm)
+    with open(os.path.join(run_dir, "single_pass_llm_result.json"), "w") as f:
+        json.dump(result, f, indent=2)
 
-    save_outputs(run_dir, apex_result, static_result)
-    print_comparison(apex_result, static_result)
+    print(f"\nAll outputs saved → {run_dir}/")
+    print(f"\n{'─'*65}")
+    print("  SINGLE-PASS LLM EVALUATION RESULTS")
+    print(f"{'─'*65}")
+    print(f"  Tasks run        : {result['total_tasks_run']}")
+    print(f"  Assertions scored: {len(result['leaf_scores'])}")
+    sorted_leaves = sorted(result["leaf_scores"].items(), key=lambda x: x[1]["score"])
+    print(f"\n  Weakest assertions:")
+    for aid, info in sorted_leaves[:5]:
+        comps = ", ".join(info.get("components", [])) or "unknown"
+        print(f"    conf={info['score']:.3f}  component={comps}")
+        print(f"    \"{info['assertion'][:70]}\"")
 
 
 if __name__ == "__main__":

@@ -177,5 +177,5 @@ def run_static_eval(
         "leaf_scores": leaf_scores,
         "evaluations": data.get("evaluations", []),
         "total_tasks_run": len(STATIC_TASKS),
-        "method": "static_one_shot",
+        "method": "static_evaluation",
     }
