@@ -74,6 +74,62 @@ experiment.py                 — top-level entry point
 
 ---
 
+## AXE — Agentic eXecution Engine
+
+AXE is APEX's reference engine for the workflow model `W=(G,T,C,τ)`. It **compiles** a
+plain-English description of a multi-agent workflow into a typed, editable workflow, and
+**executes** it on any task, producing the trajectory APEX examines. Core rule: one node =
+one LLM-based decision unit; one activation = one LLM call.
+
+```
+English  →  axe.compile  →  W  →  axe.execute(W, task)  →  τ
+```
+
+### Interactive session (CLI)
+
+From the repo root, start a persistent session that holds one workflow in memory:
+
+```bash
+python -m axe
+```
+
+Inside the session:
+
+- `help` — list all commands
+- `help <command>` — show that command's **description and an example**
+
+Typical flow: `compile …` (or `load <spec.json>`) → `show` → `execute <task>`.
+
+| command | purpose |
+|---|---|
+| `compile <english>` | build a workflow from a description |
+| `load <path.json>` | load an existing workflow spec (no API cost) |
+| `show` | print units, edges, topology, metadata |
+| `execute <task>` | run the workflow on a task |
+| `prompt <id> :: <text>` | customize a unit's system prompt |
+| `validate <check>` | grade the workflow against a natural-language property |
+| `tools` / `verbose` / `quit` | set tools / toggle logs / exit |
+
+### From Python
+
+```python
+import axe
+from apex.llm import get_examiner_llm, get_workflow_llm
+
+wf = axe.compile(
+    "A planner plans, a coder writes Python, a reviewer checks bugs and edge cases.",
+    tools=["create_code"], llm=get_examiner_llm(),
+)
+traj = axe.execute(wf, "Implement is_prime(n).", get_workflow_llm())
+```
+
+Both paths print human-readable progress logs (silence with `axe.set_verbose(False)`), and
+both require `OPENAI_API_KEY` in `.env`. For experiments, create a controlled **variant**
+with `axe.variant(wf, "verifier", system_prompt="…")` — it clones the workflow and applies
+the change, leaving the baseline untouched.
+
+---
+
 ## Setup
 
 1. Clone the repo and install dependencies:

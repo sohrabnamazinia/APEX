@@ -11,6 +11,12 @@ class AgentNode:
     id: str
     role: str
     description: str
+    # Optional execution fields consumed by AXE (the execution engine).
+    # `system_prompt` fully specifies the reasoning unit's behavior (including any
+    # planted fault); when empty, AXE falls back to role + description.
+    # `tools` names the external tools (C_ext) this unit may invoke.
+    system_prompt: str = ""
+    tools: list[str] = field(default_factory=list)
 
 
 @dataclass
@@ -37,6 +43,11 @@ class WorkflowDefinition:
     graph: WorkflowGraph
     task: TaskSpec
     context: ExecutionContext
+    # Coordination protocol AXE uses to schedule the reasoning units.
+    #   "chain" — topological single pass over the edges (e.g. Planner→Coder→Verifier)
+    #   "graph" — mesh: every unit acts each round, up to `max_iterations` rounds
+    topology: str = "chain"
+    max_iterations: int = 1
 
     def to_summary(self) -> str:
         nodes_desc = "\n".join(

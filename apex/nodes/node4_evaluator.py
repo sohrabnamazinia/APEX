@@ -3,7 +3,7 @@ import json
 from langchain_core.messages import HumanMessage, SystemMessage
 from langchain_openai import ChatOpenAI
 
-from apex.models import APEXRound, ExamQuestion, RubricNode, RubricTree, Trajectory
+from apex.models import APEXRound, ExamQuestion, RubricNode, RubricTree, Trajectory, WorkflowDefinition
 from apex.tools.belief_update import EMA_ALPHA, apply_ema_update
 
 GAMMA = 0.5  # position decay — same γ as RDUG in ranking
@@ -12,15 +12,20 @@ from target_workflow.executor import execute_workflow
 
 SYSTEM = """You are an expert judge evaluating an LLM-based agentic workflow.
 
-You analyze complete execution trajectories — every agent message and output in the Planner→Coder→Verifier chain — to assess whether specific evaluation assertions hold.
+You analyze complete execution trajectories — every agent message, tool call, and output produced by the workflow's units — to assess whether specific evaluation assertions hold.
 
 You are rigorous and evidence-based:
 - Scores must be grounded in observable trajectory content only
 - Surface-level plausibility is not enough: assess correctness, completeness, and quality critically
-- Pay close attention to edge cases: a correct main case with a missed edge case is a partial failure
-- Identify which specific agent (planner, coder, verifier) is most associated with each assertion"""
+- Judge whether each unit actually did its job, not just whether the final output looks plausible
+- Identify which specific workflow component (by its unit id) is most associated with each assertion"""
 
-PROMPT = """Evaluate the following assertions about a coding workflow based on its execution trajectory.
+PROMPT = """Evaluate the following assertions about an agentic workflow based on its execution trajectory.
+
+WORKFLOW UNDER EXAMINATION:
+Goal: {workflow_goal}
+Components (attribute each assertion to one of these unit ids): {components}
+A component may also be a handoff edge between two units (e.g. "unitA→unitB"), a memory module, or a tool, when the trajectory implicates it.
 
 EXAM TASK GIVEN TO THE WORKFLOW:
 {task_description}
@@ -51,7 +56,7 @@ IMPORTANT — both extremes are informative, not just high scores:
 
 For each assertion:
 - Cite a specific quote or observation from the trajectory as evidence
-- Name the most associated workflow component (agent id: planner, coder, or verifier)
+- Name the most associated workflow component (one of the unit ids listed above, or an edge/memory/tool)
 
 OUTPUT: valid JSON only — no markdown, no prose.
 
@@ -83,13 +88,21 @@ def run_node4(
     round_number: int,
     examiner_llm: ChatOpenAI,
     workflow_llm: ChatOpenAI,
+    workflow: WorkflowDefinition,
 ) -> APEXRound:
     trajectories: list[Trajectory] = []
     all_updates: dict[str, float] = {}
 
+    # Derive the attributable components from W itself (no hard-coded agent names /
+    # domain), so node 4 judges any workflow AXE runs, not just Planner→Coder→Verifier.
+    components_desc = ", ".join(
+        f"{n.id} ({n.role})" for n in workflow.graph.nodes
+    ) or "(no named units)"
+    workflow_goal = workflow.task.goal or "(unspecified)"
+
     for exam in exam_questions:
-        # Tool call: workflow execution — runs Planner → Coder → Verifier
-        trajectory = execute_workflow(exam, workflow_llm)
+        # Tool call: workflow execution via AXE — runs whatever topology W describes
+        trajectory = execute_workflow(exam, workflow, workflow_llm)
         trajectories.append(trajectory)
 
         # Build position index from the ordered target list (position 0 = primary)
@@ -111,6 +124,8 @@ def run_node4(
         )
 
         prompt = PROMPT.format(
+            workflow_goal=workflow_goal,
+            components=components_desc,
             task_description=exam.task_description,
             expected_behavior=exam.expected_behavior,
             trajectory=trajectory.to_text(),

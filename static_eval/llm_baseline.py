@@ -149,7 +149,7 @@ def run_llm_baseline(
     collected: list[tuple[ExamQuestion, str]] = []
     for task in tasks:
         print(f"  Running {task.id}...")
-        traj = execute_workflow(task, workflow_llm)
+        traj = execute_workflow(task, workflow, workflow_llm)
         collected.append((task, traj.to_text()))
 
     # Step 5: One-shot judge evaluation

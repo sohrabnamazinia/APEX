@@ -24,7 +24,13 @@ def load_workflow(path: str) -> WorkflowDefinition:
     graph = WorkflowGraph(nodes=nodes, edges=data["graph"]["edges"])
     task = TaskSpec(**data["task"])
     context = ExecutionContext(**data["context"])
-    return WorkflowDefinition(graph=graph, task=task, context=context)
+    return WorkflowDefinition(
+        graph=graph,
+        task=task,
+        context=context,
+        topology=data.get("topology", "chain"),
+        max_iterations=data.get("max_iterations", 1),
+    )
 
 
 def save_outputs_apex(run_dir: str, apex_result, static_result: dict) -> None:

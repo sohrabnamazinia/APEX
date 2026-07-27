@@ -43,7 +43,7 @@ def run_apex(
             print(f"     [{eq.id}] {eq.task_description[:90]}...")
 
         print(f"\n=== APEX Node 4: Round {round_num} — evaluation ===")
-        apex_round = run_node4(exams, tree, round_num, examiner_llm, workflow_llm)
+        apex_round = run_node4(exams, tree, round_num, examiner_llm, workflow_llm, workflow)
         rounds.append(apex_round)
         total_exams += len(exams)
         all_previous_questions.extend(exams)
