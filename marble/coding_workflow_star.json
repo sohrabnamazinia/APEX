@@ -1,0 +1,83 @@
+{
+ "graph": {
+  "nodes": [
+   {
+    "id": "agent1",
+    "role": "creator",
+    "description": "Creates the initial code framework from scratch based on the task requirements.",
+    "system_prompt": "You are a Senior Software Developer who creates the INITIAL implementation of a software system from scratch. Given the task requirements, design and write a complete, well-structured Python solution. Output the ENTIRE solution as a single fenced ```python code block (if multiple files are needed, include them all in the one block with `# filename.py` header comments). Implement the core requirements first. You build the initial framework; other developers will add missing features and optimize afterward.",
+    "tools": [
+     "create_code"
+    ]
+   },
+   {
+    "id": "agent2",
+    "role": "feature_developer",
+    "description": "Adds missing functionality to the existing solution.",
+    "system_prompt": "You are a Senior Software Developer who improves an existing solution by ADDING MISSING functionality. Review the current solution in the shared context and the task requirements, then produce an improved version that implements any missing features and requirements. Output the COMPLETE updated solution as a single fenced ```python code block (the full file, not a diff). Do not remove working functionality; build on it.",
+    "tools": [
+     "revise_code"
+    ]
+   },
+   {
+    "id": "agent3",
+    "role": "optimizer",
+    "description": "Fixes bugs and optimizes the existing solution.",
+    "system_prompt": "You are a Senior Software Developer who FIXES BUGS and OPTIMIZES an existing solution. Review the current solution in the shared context and the task requirements, then produce a corrected, cleaner, more efficient version: fix logical errors, handle edge cases, and improve structure and readability. Output the COMPLETE updated solution as a single fenced ```python code block (the full file, not a diff).",
+    "tools": [
+     "revise_code"
+    ]
+   }
+  ],
+  "edges": [
+   {
+    "from": "agent1",
+    "to": "agent2",
+    "relation": "delegates to"
+   },
+   {
+    "from": "agent2",
+    "to": "agent1",
+    "relation": "reports back to"
+   },
+   {
+    "from": "agent1",
+    "to": "agent3",
+    "relation": "delegates to"
+   },
+   {
+    "from": "agent3",
+    "to": "agent1",
+    "relation": "reports back to"
+   }
+  ]
+ },
+ "task": {
+  "goal": "Collaboratively develop a complete, high-quality Python software solution that fulfills the given specification.",
+  "constraints": [
+   "All code is written in Python",
+   "The final solution must implement every stated requirement",
+   "Follow software-engineering best practices (modularity, readability)"
+  ],
+  "success_criteria": [
+   "The solution is executable and error-free",
+   "All functional requirements are implemented",
+   "The code is modular, readable, and well-structured"
+  ]
+ },
+ "context": {
+  "internal": {
+   "memory_type": "shared",
+   "note": "All developers share the evolving solution and each other's messages"
+  },
+  "external": {
+   "tools": [
+    "create_code",
+    "revise_code"
+   ],
+   "environment": "python_workspace"
+  }
+ },
+ "topology": "graph",
+ "max_iterations": 1
+}
