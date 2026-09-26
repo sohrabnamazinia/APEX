@@ -70,7 +70,7 @@ def render(trace: dict) -> str:
     elif tied:
         picked_label = "tie: " + ", ".join(tied)
     else:
-        picked_label = "no culprit — no failure evidence found"
+        picked_label = "no culprit - no failure evidence found"
     unit_kind = {u["id"]: u["kind"] for u in inp["units"]}
     last_verdict = {}
     for st in stages:
@@ -90,7 +90,7 @@ def render(trace: dict) -> str:
   <div><span class="lbl">Ground truth (the unit we broke)</span><b>{E(gt)}</b></div>
   <div class="arrow">→</div>
   <div><span class="lbl">APEX's weakest unit</span><b>{E(picked_label)}</b></div>
-  <div class="res">{'✓ correct' if correct else ('✗ no detection' if picked is None else '✗ wrong')}</div>
+  <div class="res">{'correct' if correct else ('no detection' if picked is None else 'wrong')}</div>
 </div>
 <nav>
   <a href="index.html">← all traces</a><a href="#s0">0 · Input</a><a href="#s1">1 · Rubric</a><a href="#s2">2 · Rounds</a>
@@ -100,7 +100,7 @@ def render(trace: dict) -> str:
 
     # ---------------- step 0: input ----------------
     A('<section id="s0"><h2><span class="n">0</span>The input</h2>')
-    A(f'<p class="lead">A workflow <code>W</code> — a team of agents, a goal, tools and memory — '
+    A(f'<p class="lead">A workflow <code>W</code> - a team of agents, a goal, tools and memory - '
       f'with one component deliberately broken. APEX is <b>not told</b> which one.</p>')
     A(f'<div class="kv"><div><span>Goal</span>{E(inp["goal"])}</div>'
       f'<div><span>Topology</span>{E(inp["topology"])} (every agent acts each round)</div>'
@@ -134,7 +134,7 @@ def render(trace: dict) -> str:
           f'<div><span class="lbl">original prompt</span><pre>{E(f["original_prompt"])}</pre></div>'
           f'<div><span class="lbl bad">faulted prompt</span><pre>{E(f["faulted_prompt"])}</pre></div></div>')
 
-    A('<h3>Evaluatable units — <code>units(W)</code></h3>'
+    A('<h3>Evaluatable units - <code>units(W)</code></h3>'
       '<p>Derived automatically from <code>W</code>. A weakness can only be blamed on one of these.</p>'
       '<div class="chips">')
     for u in inp["units"]:
@@ -145,14 +145,14 @@ def render(trace: dict) -> str:
     # ---------------- step 1: rubric ----------------
     tree0 = init["tree"]
     A('<section id="s1"><h2><span class="n">1</span>Build the rubric <small>(node 1)</small></h2>')
-    A(f'<p class="lead">One branch per unit, then 2–3 assertions under each. Every assertion starts at '
+    A(f'<p class="lead">One branch per unit, then 2-3 assertions under each. Every assertion starts at '
       f'confidence <b>0.5</b> = "no evidence yet". <b>{len(leaves(tree0))} assertions</b> in total.</p>')
     for u in tree0["children"]:
         kids = u["children"]
         A(f'<details class="unit{" gtu" if u["unit"] == gt else ""}"><summary><span class="chip k-{u["unit_kind"]}">'
           f'<i>{u["unit_kind"]}</i>{E(u["unit"])}</span> <span class="count">{len(kids)} assertion(s)</span></summary>')
         if not kids:
-            A('<p class="small muted">No assertions generated — the unit stays a single coarse leaf.</p>')
+            A('<p class="small muted">No assertions generated - the unit stays a single coarse leaf.</p>')
         else:
             A('<table><tr><th>assertion</th><th>polarity</th><th>weight</th><th>confidence</th></tr>')
             for a in kids:
@@ -163,7 +163,7 @@ def render(trace: dict) -> str:
     A('</section>')
 
     # ---------------- step 2: rounds ----------------
-    A('<section id="s2"><h2><span class="n">2</span>Examine, round by round <small>(nodes 2–4)</small></h2>')
+    A('<section id="s2"><h2><span class="n">2</span>Examine, round by round <small>(nodes 2-4)</small></h2>')
     A('<p class="lead">Each round: split vague assertions (node 2) → invent probe tasks aimed at the most '
       'uncertain ones (node 3) → run the team on them via AXE → a judge scores how <b>true</b> each '
       'targeted assertion was, and confidence moves toward that score (node 4).</p>')
@@ -187,7 +187,7 @@ def render(trace: dict) -> str:
             for n, _ in expanded:
                 A(f'<div class="split"><div class="parent">{E(n["assertion"])} <span class="muted">({E(n["unit"] or "")})</span></div><ul>')
                 for c in n["children"]:
-                    A(f'<li>{pol_badge(c["polarity"])} w={c["weight"]:.2f} — {E(c["assertion"])}</li>')
+                    A(f'<li>{pol_badge(c["polarity"])} w={c["weight"]:.2f} - {E(c["assertion"])}</li>')
                 A('</ul></div>')
             A('</details>')
 
@@ -216,12 +216,12 @@ def render(trace: dict) -> str:
                          f'{E(", ".join(sorted({n for i in fired for n in i["stubbed_functions"]})))}</span>'
                          if fired else "")
             A(f'<details class="traj"><summary>trajectory · {len(tr["steps"])} steps{fired_txt} · '
-              f'<span class="muted">{E(task[:60])}…</span></summary>')
+              f'<span class="muted">{E(task[:60])}...</span></summary>')
             for st in tr["steps"]:
                 cls = "art" if st["type"] == "artifact_state" else ("tool" if st["type"] == "tool_result" else "")
                 body = st["content"]
                 if len(body) > 1400:
-                    body = body[:1400] + f"\n… [{len(st['content']) - 1400} more chars]"
+                    body = body[:1400] + f"\n... [{len(st['content']) - 1400} more chars]"
                 A(f'<div class="step {cls}"><div class="stephead"><b>{E(st["agent"])}</b> · {E(st["type"])}'
                   f'{" · <span class=gttag>broken unit</span>" if st["agent"] == gt else ""}</div>'
                   f'<pre>{E(body)}</pre></div>')
@@ -238,7 +238,7 @@ def render(trace: dict) -> str:
           f'<p class="small">The judge gives a strict <b>holds / fails / not applicable</b> verdict per assertion '
           f'(no partial credit). Evidence <b>accumulates</b>: each verdict adds 1 to the assertion\'s holds or '
           f'fails count (a Beta posterior), so confidence ≈ the fraction of probes in which the claim held. '
-          f'It is resolved only at P(holds) ≥ 0.9 or ≤ 0.1 — about three consistent verdicts.</p>')
+          f'It is resolved only at P(holds) ≥ 0.9 or ≤ 0.1 - about three consistent verdicts.</p>')
         per_unit = {}
         for j in js:
             if j.get("applicable", True):
@@ -271,7 +271,7 @@ def render(trace: dict) -> str:
             A(f'<tr class="{"gtrow" if j["unit"] == gt else ""}{" narow" if not app else ""}">'
               f'<td><code>{E(j["unit"] or "")}</code></td>'
               f'<td>{pol_badge(j["polarity"])}<br>{E(j["assertion"])}</td><td>{j["position"]}</td>'
-              f'<td>{j.get("n_verdicts") or "–"}</td><td>{judge_cell}</td><td>{conf_cell}</td>'
+              f'<td>{j.get("n_verdicts") or "-"}</td><td>{judge_cell}</td><td>{conf_cell}</td>'
               f'<td class="evtxt">{E(j["evidence"] or "")}</td></tr>')
         A('</table></details></div>')
         prev_tree = exp["tree"]
@@ -286,7 +286,7 @@ signed by polarity:</p>
 <p>Then aggregate, normalizing by the weight of the <b>probed</b> assertions only:</p>
 <pre>failure(u) = Σ w_i · min(0, evidence_i) / Σ w_probed      ← only bad news; successes can't cancel it
 net(u)     = Σ w_i · evidence_i         / Σ w_probed      ← everything; overall health</pre>
-<p>The unit with the most negative <b>failure</b> is APEX's culprit — except that an <b>edge</b> is only blamed
+<p>The unit with the most negative <b>failure</b> is APEX's culprit - except that an <b>edge</b> is only blamed
 when both agents on it look healthy (otherwise the unhealthy agent explains the edge's failures).
 No failure evidence, or a tie, means no culprit.</p></div>''')
     if excluded_edges:
@@ -342,10 +342,10 @@ No failure evidence, or a tie, means no culprit.</p></div>''')
         A(f'<p class="lead">APEX\'s weakest unit matched the unit we broke.</p>')
     elif picked is None:
         A(f'<p class="lead">APEX found <b>no failure evidence</b> that singles out any unit, so it names no culprit. '
-          f'We broke <code>{E(gt)}</code> — below is every verdict the judge gave about it.</p>')
+          f'We broke <code>{E(gt)}</code> - below is every verdict the judge gave about it.</p>')
     else:
         A(f'<p class="lead">APEX blamed <code>{E(picked)}</code>, but we broke <code>{E(gt)}</code>. '
-          f'Compare the damning assertions under each — judge for yourself whether they describe the same behaviour.</p>')
+          f'Compare the damning assertions under each - judge for yourself whether they describe the same behaviour.</p>')
     A('<div class="why">')
     for uid in dict.fromkeys([u for u in (picked, gt) if u is not None]):
         info = scores[uid]
@@ -354,7 +354,7 @@ No failure evidence, or a tie, means no culprit.</p></div>''')
             worst = info["assertions"][:5]
         A(f'<div class="card{" gtcard" if uid == gt else ""}"><div class="cardhead"><span class="chip k-{info["kind"]}">'
           f'<i>{info["kind"]}</i>{E(uid)}</span>{"<span class=gttag>ground truth</span>" if uid == gt else "<span class=picktag>APEX pick</span>"}</div>'
-          f'<p class="small">failure {fmt(info["failure"])} · net {fmt(info["net"])} — its assertions and the judge\'s last verdict:</p><ul class="worst">')
+          f'<p class="small">failure {fmt(info["failure"])} · net {fmt(info["net"])} - its assertions and the judge\'s last verdict:</p><ul class="worst">')
         if not worst:
             A('<li class="muted">none</li>')
         for a in worst:
@@ -468,7 +468,7 @@ def main() -> None:
     items = "".join(
         f'<a class="tr" href="{E(page)}"><span class="tn">{E(n)}</span>'
         f'<span>ground truth <b>{E(gt)}</b></span><span>APEX picked <b>{E(pk)}</b></span>'
-        f'<span class="res {"ok" if ok else "fail"}">{"✓ correct" if ok else "✗ not detected"}</span>'
+        f'<span class="res {"ok" if ok else "fail"}">{"correct" if ok else "not detected"}</span>'
         f'<span class="src muted">{E(src)}</span></a>'
         for n, gt, pk, ok, page, src in rows)
     index = f"""<!doctype html><html lang="en"><head><meta charset="utf-8">
@@ -481,7 +481,7 @@ border:1px solid var(--border);border-radius:12px;background:var(--card);margin:
 .res.fail{{background:var(--bad-bg);color:var(--bad)}}
 @media (max-width:640px){{.tr{{grid-template-columns:1fr}}}}</style></head>
 <body><main><p class="eyebrow">APEX · single-fault walkthroughs</p><h1>Traces</h1>
-<p class="lead">One faulted workflow per page — input, rubric, every probe, every verdict, and the scoring arithmetic.</p>
+<p class="lead">One faulted workflow per page - input, rubric, every probe, every verdict, and the scoring arithmetic.</p>
 {items}</main></body></html>"""
     with open(os.path.join(d, "index.html"), "w") as f:
         f.write(index)

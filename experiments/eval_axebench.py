@@ -42,12 +42,14 @@ from apex.models import ExecutionStep, Trajectory
 from apex.nodes.node1_initialization import run_node1
 from apex.runner import run_apex
 from apex.select import judge_select, rule_select
-from experiments.aspects import score_aspect, weakest_assertion
+from experiments.aspects import diagnosed_assertion, score_aspect, weakest_assertion
 from baselines import whowhen
 from experiments.whowhen_vs_apex import FAULT_BY_NAME, METHODS, at_difficulty, build_faulted
 from marble import MarbleCoding
 
 APEX_METHODS = ("apex", "apex_rule")
+SPLITS = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "data",
+                      "splits.json")
 
 
 def rehydrate(steps: list, exam_id: str = "bench") -> Trajectory:
@@ -74,7 +76,7 @@ class Progress:
 
 
 def main(bench_path: str, methods: Optional[list] = None, workers: int = 4,
-         out_path: Optional[str] = None) -> None:
+         out_path: Optional[str] = None, split: Optional[str] = None) -> None:
     try:
         sys.stdout.reconfigure(line_buffering=True)
     except Exception:
@@ -82,6 +84,10 @@ def main(bench_path: str, methods: Optional[list] = None, workers: int = 4,
 
     data = json.load(open(bench_path))
     instances = data["instances"]
+    if split:
+        # A named subset of the benchmark, e.g. the instances behind the main results.
+        ids = set(json.load(open(SPLITS))[split])
+        instances = [i for i in instances if i["id"] in ids]
     methods = methods or ["apex", "apex_rule", *METHODS, "random"]
     print(f"AXEBench: {len(instances)} instances from {bench_path}", flush=True)
     print(f"methods: {methods}", flush=True)
@@ -125,7 +131,7 @@ def main(bench_path: str, methods: Optional[list] = None, workers: int = 4,
                 row["predictions"]["apex_rule"] = rule_select(out.unit_scores, users)["ranked"]
             row["unit_scores"] = {u: round(i["net"], 4) for u, i in out.unit_scores.items()}
             # Full diagnosis (assertions, verdict counts) for the repair experiment, and the
-            # number of workflow executions APEX spent, for the cost table.
+            # number of workflow executions APEX spent, for cost accounting.
             row["diagnosis"] = json.loads(json.dumps(out.unit_scores, default=str))
             row["n_probes"] = out.total_exams_run
             row["n_rounds"] = len(out.rounds)
@@ -136,7 +142,10 @@ def main(bench_path: str, methods: Optional[list] = None, workers: int = 4,
             if inst.get("aspect") and row["predictions"].get("apex", [None])[:1] == [inst["unit"]]:
                 assertion = weakest_assertion(out.unit_scores, inst["unit"])
                 if assertion:
-                    row["aspect_eval"] = {**score_aspect(inst["aspect"], assertion, examiner),
+                    row["aspect_eval"] = {**score_aspect(inst["aspect"],
+                                                         diagnosed_assertion(out.unit_scores,
+                                                                             inst["unit"]),
+                                                         examiner),
                                           "assertion": assertion}
             prog.bump(f"apex {inst['id']}")
 
@@ -236,5 +245,6 @@ if __name__ == "__main__":
     ap.add_argument("--methods", nargs="*", default=None)
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--split", default=None, help="evaluate only this split of data/splits.json")
     a = ap.parse_args()
-    main(a.bench, methods=a.methods, workers=a.workers, out_path=a.out)
+    main(a.bench, methods=a.methods, workers=a.workers, out_path=a.out, split=a.split)

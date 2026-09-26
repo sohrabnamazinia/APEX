@@ -1,8 +1,8 @@
-"""Target-workflow execution — now delegated to AXE.
+"""Target-workflow execution through AXE.
 
-`execute_workflow` is APEX's `Exec(W, probe) → τ` call. It no longer hard-codes a
-Planner→Coder→Verifier chain; it hands the workflow definition W and the probe to AXE,
-which runs whatever graph/topology the spec describes and returns the trajectory.
+`execute_workflow` is APEX's `Exec(W, probe) -> tau` call: it hands the workflow definition W
+and the probe to AXE, which runs whatever topology the spec describes and returns the
+trajectory.
 """
 from typing import Optional
 
@@ -18,4 +18,7 @@ def execute_workflow(
 ) -> Trajectory:
     if llm is None:
         llm = get_workflow_llm()
-    return run_workflow(workflow, exam.task_description, llm, exam_id=exam.id)
+    # A workflow may bring its own tools (a search tool, a visualizer); fall back to the
+    # built-in registry when it does not.
+    return run_workflow(workflow, exam.task_description, llm, exam_id=exam.id,
+                        tools=getattr(workflow, "tool_registry", None))

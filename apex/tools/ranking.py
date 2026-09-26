@@ -2,13 +2,13 @@ from apex.models import ExamQuestion, RubricNode
 
 
 def rank_by_uncertainty(nodes: list[RubricNode]) -> list[RubricNode]:
-    """Rank nodes by raw entropy — highest uncertainty first."""
+    """Rank nodes by raw entropy -- highest uncertainty first."""
     return sorted(nodes, key=lambda n: n.uncertainty, reverse=True)
 
 
 def normalized_uncertainties(nodes: list[RubricNode]) -> dict[str, float]:
-    """node_id → min-max normalized uncertainty across the given set.
-    All equal → all map to 1.0 (maximally uncertain relative to each other).
+    """node_id -> min-max normalized uncertainty across the given set.
+    All equal -> all map to 1.0 (maximally uncertain relative to each other).
     """
     if not nodes:
         return {}
@@ -27,7 +27,7 @@ def avg_uncertainty(nodes: list[RubricNode]) -> float:
     return sum(n.uncertainty for n in nodes) / len(nodes)
 
 
-# ── RDUG + MMR ────────────────────────────────────────────────────────────────
+# -- RDUG + MMR ----------------------------------------------------------------
 
 def rdug(target_ids: list[str], u_map: dict[str, float], gamma: float = 0.5) -> float:
     """Relevance-Discounted Uncertainty Gain.
@@ -35,18 +35,18 @@ def rdug(target_ids: list[str], u_map: dict[str, float], gamma: float = 0.5) -> 
     Each question q has assertions ranked by the LLM in descending relevance.
     The score applies a geometric discount via an explicit decay factor γ:
 
-        RDUG(q) = Σ u(aᵢ) · γ^(i-1)   for i = 1, 2, …, |Tq|
+        RDUG(q) = Σ u(aᵢ) · γ^(i-1)   for i = 1, 2, ..., |Tq|
 
     γ ∈ (0, 1] controls how steeply relevance falls off:
-      - γ = 1   → uniform weighting (all assertions count equally)
-      - γ → 0   → only the primary assertion (i=1) contributes
-      - γ = 0.5 → each rank halves the contribution (default)
+      - γ = 1   -> uniform weighting (all assertions count equally)
+      - γ -> 0   -> only the primary assertion (i=1) contributes
+      - γ = 0.5 -> each rank halves the contribution (default)
 
     This is a standard geometric series discounting, analogous to
     Rank-Biased Precision (RBP) in information retrieval.
     """
     score = 0.0
-    for i, aid in enumerate(target_ids):   # i = 0, 1, 2, …
+    for i, aid in enumerate(target_ids):   # i = 0, 1, 2, ...
         u = u_map.get(aid, 0.0)
         score += u * (gamma ** i)
     return score

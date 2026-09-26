@@ -9,7 +9,7 @@ that method alone); this joins them on instance id and reports:
   * cost per diagnosed instance, from the metered token counts, and APEX's probe budget.
 
 Usage:
-    python -m experiments.summarize_main apex=outputs/experiments/main240_apex.json \
+    python -m experiments.summarize_main main=outputs/experiments/main_final.json \
         all_at_once=... step_by_step=... binary_search=...
 """
 from __future__ import annotations

@@ -5,7 +5,7 @@ from its own run; every condition is scored with the same final selector (resele
 so the only difference between rows is the component the ablation removes.
 
 Usage:
-    python -m experiments.summarize_ablation full=outputs/experiments/main165_apex_final.json \
+    python -m experiments.summarize_ablation full=outputs/experiments/main_final.json \
         flat=outputs/experiments/abl_flat_final.json single_round=... random=...
 """
 from __future__ import annotations
@@ -18,7 +18,7 @@ from experiments.summarize_main import cost, wilson
 
 def main(args: list) -> None:
     runs = dict(a.split("=", 1) for a in args)
-    subset = {i["id"] for i in json.load(open("outputs/axebench/axebench_abl45.json"))["instances"]}
+    subset = set(json.load(open("data/splits.json"))["ablation"])
     kinds = ("agent", "edge", "memory", "tool")
     print(f"ABLATION (n = {len(subset)} instances, same for every row)")
     print(f"{'condition':>14} {'overall':>18} " + " ".join(f"{k:>8}" for k in kinds)

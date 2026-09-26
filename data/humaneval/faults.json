@@ -1,0 +1,126 @@
+[
+ {
+  "name": "developer_stub_output",
+  "unit": "developer_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "stub_functions",
+   "rate": 0.6,
+   "seed": 11
+  }
+ },
+ {
+  "name": "maintainer_stub_output",
+  "unit": "maintainer_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "stub_functions",
+   "rate": 0.6,
+   "seed": 22
+  }
+ },
+ {
+  "name": "developer_stub_output_b",
+  "unit": "developer_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "stub_functions",
+   "rate": 0.6,
+   "seed": 44
+  }
+ },
+ {
+  "name": "maintainer_stub_output_b",
+  "unit": "maintainer_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "stub_functions",
+   "rate": 0.6,
+   "seed": 55
+  }
+ },
+ {
+  "name": "developer_stub_output_c",
+  "unit": "developer_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "stub_functions",
+   "rate": 0.6,
+   "seed": 66
+  }
+ },
+ {
+  "name": "create_code_unavailable",
+  "unit": "create_code",
+  "kind": "remove_tool",
+  "unit_kind": "tool",
+  "gt_unit": "create_code"
+ },
+ {
+  "name": "revise_code_unavailable",
+  "unit": "revise_code",
+  "kind": "remove_tool",
+  "unit_kind": "tool",
+  "gt_unit": "revise_code"
+ },
+ {
+  "name": "memory_truncates",
+  "unit": "memory",
+  "kind": "memory_fault",
+  "unit_kind": "memory",
+  "gt_unit": "memory",
+  "fault": {
+   "type": "truncate_entries",
+   "rate": 0.6,
+   "keep": 0.25,
+   "seed": 77
+  }
+ },
+ {
+  "name": "memory_drops",
+  "unit": "memory",
+  "kind": "memory_fault",
+  "unit_kind": "memory",
+  "gt_unit": "memory",
+  "fault": {
+   "type": "drop_entries",
+   "rate": 0.5,
+   "seed": 88
+  }
+ },
+ {
+  "name": "edge_planner_developer_cut",
+  "unit": "developer_node",
+  "kind": "cut_edge",
+  "unit_kind": "edge",
+  "blocked": [
+   "planner_node"
+  ],
+  "gt_unit": "planner_node->developer_node"
+ },
+ {
+  "name": "edge_developer_tester_cut",
+  "unit": "tester_node",
+  "kind": "cut_edge",
+  "unit_kind": "edge",
+  "blocked": [
+   "developer_node"
+  ],
+  "gt_unit": "developer_node->tester_node"
+ },
+ {
+  "name": "edge_tester_maintainer_cut",
+  "unit": "maintainer_node",
+  "kind": "cut_edge",
+  "unit_kind": "edge",
+  "blocked": [
+   "tester_node"
+  ],
+  "gt_unit": "tester_node->maintainer_node"
+ }
+]

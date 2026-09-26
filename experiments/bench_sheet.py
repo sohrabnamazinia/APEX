@@ -1,5 +1,5 @@
 """Build a blind validity sheet for AXEBench instances, and score labels against the labels
-the generator assigned (Appendix C, the number reported in Section 6.1).
+the generator assigned.
 
 An instance claims three things: that the perturbation fired in the recorded run, that the unit
 named as weak is the one the perturbation broke, and that the aspect describes how it is weak.
@@ -13,7 +13,7 @@ were just shown".
             report how often the generator's claim is confirmed.
 
 Usage:
-    python -m experiments.bench_sheet build --bench outputs/axebench/axebench_main160.json --n 40
+    python -m experiments.bench_sheet build --bench data/axebench.json --n 40
     python -m experiments.bench_sheet score --labels outputs/experiments/bench_labels.json
 """
 from __future__ import annotations

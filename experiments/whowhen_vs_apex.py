@@ -14,7 +14,7 @@ Protocol
    Faults that did not manifest are reported but excluded from accuracy.
 5. Score APEX by ABSOLUTE (most negative failure evidence) and DELTA (largest worsening vs
    baseline); Who&When per-log and per-fault majority vote. Culprits are only named when the
-   evidence singles out one unit — ties or no evidence count as "no culprit".
+   evidence singles out one unit -- ties or no evidence count as "no culprit".
 """
 from __future__ import annotations
 
@@ -85,7 +85,7 @@ def ground_truth(fault) -> str:
     return fault.get("gt_unit", fault["unit"])
 # Difficulty levels for the severity axis (Resilience's two knobs): P_e = how much of a corrupted
 # output is broken, P_m = how often the unit misbehaves at all. Severe is the setting used in the
-# main table; subtle is where methods should separate.
+# main results.
 DIFFICULTY = {"trace": {"rate": 0.05, "p_m": 0.2},
               "faint": {"rate": 0.1, "p_m": 0.25},
               "slight": {"rate": 0.15, "p_m": 0.35},
@@ -109,6 +109,9 @@ def at_difficulty(fault: dict, level: str) -> dict:
     return f
 
 
+# Another workflow brings its own perturbations, named after its own units.
+if os.environ.get("APEX_FAULTS_PATH"):
+    FAULTS = json.load(open(os.environ["APEX_FAULTS_PATH"]))
 FAULT_BY_NAME = {f["name"]: f for f in FAULTS}
 
 
@@ -188,7 +191,7 @@ def main(k_whowhen: int = 2, ww_max_iter: int = 1, apex_max_iter: int = 1,
          ww_workers: int = 6, apex_workers: int = 4, task_seed: int = 1,
          only: "list[str] | None" = None, skip_ww: bool = False,
          difficulty: "str | None" = None) -> None:
-    """`only` restricts to named faults and `skip_ww` drops the baselines — both for fast
+    """`only` restricts to named faults and `skip_ww` drops the baselines -- both for fast
     iteration on APEX itself; the reported comparison always runs the full set."""
     try:
         sys.stdout.reconfigure(line_buffering=True)

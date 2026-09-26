@@ -1,4 +1,4 @@
-"""Interactive AXE shell — `python -m axe`.
+"""Interactive AXE shell -- `python -m axe`.
 
 Starts a persistent session (like a server staying up) that holds one workflow in memory.
 You compile or load a workflow once, then run commands against it: inspect, customize,
@@ -19,7 +19,7 @@ from axe import log
 class AXEShell(cmd.Cmd):
     intro = (
         "\n╔══════════════════════════════════════════════════════════╗\n"
-        "║  AXE — Agentic eXecution Engine (interactive session)     ║\n"
+        "║  AXE - Agentic eXecution Engine (interactive session)     ║\n"
         "╚══════════════════════════════════════════════════════════╝\n"
         "Compile or load a workflow, then execute tasks on it.\n"
         "`help` lists commands · `help <command>` shows its description + an example · `quit` exits.\n"
@@ -73,16 +73,24 @@ class AXEShell(cmd.Cmd):
         if not desc:
             print("Nothing to compile.")
             return
-        self.workflow = axe.compile(desc, tools=self.tools, llm=self._ex())
+        # Human in the loop: the compiler asks before guessing anything structural.
+        def _ask(question: str, default: str) -> str:
+            suffix = f" [{default}]" if default else ""
+            try:
+                return input(f"  ? {question}{suffix}\n    > ")
+            except EOFError:
+                return ""
+
+        self.workflow = axe.compile(desc, tools=self.tools, llm=self._ex(), ask=_ask)
 
     def do_load(self, arg: str) -> None:
         """Load a workflow spec from a JSON file (no LLM call).
-        Example:  load inputs/coding_workflow.json"""
+        Example:  load marble/coding_workflow.json"""
         path = arg.strip()
         if not path:
             print("usage: load <path.json>")
             return
-        from experiment import load_workflow
+        from marble.interface import _load_workflow as load_workflow
         from axe.workflow import CompiledWorkflow
         self.workflow = CompiledWorkflow(definition=load_workflow(path))
         log.done(f"loaded workflow from {path}")
@@ -129,12 +137,12 @@ class AXEShell(cmd.Cmd):
         print("\n── trajectory (previews) ──")
         for s in traj.steps:
             preview = s.content.strip().replace("\n", " ")[:100]
-            print(f"  [{s.agent_id} · {s.step_type}] {preview}…")
+            print(f"  [{s.agent_id} · {s.step_type}] {preview}...")
 
         path = self._save_run(task, traj, final)
         print("\n── final output ──")
-        print(final[:1500] + ("\n…(truncated — full text in the saved file)" if len(final) > 1500 else ""))
-        print(f"\n✔ full run saved → {path}")
+        print(final[:1500] + ("\n...(truncated - full text in the saved file)" if len(final) > 1500 else ""))
+        print(f"\nfull run saved → {path}")
         print()
 
     def _save_run(self, task: str, traj, final: str) -> str:

@@ -2,14 +2,23 @@
 __pycache__/
 *.py[cod]
 
-# Environment
+# Environment and credentials
 .env
 .venv/
 venv/
 
+# Editor configuration
+.vscode/
+.idea/
+
 # macOS
 .DS_Store
 
-# Experiment outputs and inputs
+# Experiment outputs, local inputs and superseded code
 outputs/
 inputs/
+legacy/
+*.log
+
+# Raw datasets downloaded locally (the derived task files under data/ are tracked)
+data/hotpotqa/validation.parquet

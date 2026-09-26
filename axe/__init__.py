@@ -1,4 +1,4 @@
-"""AXE — Agentic eXecution Engine.
+"""AXE -- Agentic eXecution Engine.
 
 A natural-language agentic-workflow compiler and reference executor for the W=(G,T,C,τ)
 model. Pipeline:
@@ -10,7 +10,7 @@ LLM call; the resulting CompiledWorkflow can be inspected, customized, and NL-va
 `execute` runs it (single- or multi-agent, chain or graph) on any task input, producing
 the trajectory APEX examines.
 """
-from axe.compiler import compile
+from axe.compiler import clarify, compile
 from axe.engine import AXEEngine, execute, run_workflow, variant
 from axe.log import set_verbose
 from axe.memory import SharedMemory
@@ -19,6 +19,7 @@ from axe.workflow import CompiledWorkflow, CompilerMetadata, ValidationReport
 
 __all__ = [
     "compile",
+    "clarify",
     "execute",
     "run_workflow",
     "variant",

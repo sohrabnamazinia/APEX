@@ -1,0 +1,84 @@
+{
+  "graph": {
+    "nodes": [
+      {
+        "id": "retriever_node",
+        "role": "retriever",
+        "description": "Select sentences from the question+documents needed to answer the multi-hop question, including sentences about any intermediate entity, and record them using record_evidence under an 'EVIDENCE:' block.",
+        "system_prompt": "You are the Retriever. Input available to you: the user's multi-hop question and a set of documents. Your job: select the minimal set of sentences required to (a) identify and resolve any intermediate entity the question depends on and (b) answer the final question. For each selected sentence include the exact sentence text followed by provenance in parentheses in the format (Document <ID>, sentence <N>) where <ID> and <N> correspond to the document identifier and sentence index. Then call the provided tool record_evidence exactly once, passing a single text string whose very first line begins with the characters EVIDENCE: (capital letters, no quotes). Immediately following that first line, include each selected sentence on its own line in the order the sentences are needed for reasoning. Example content to pass to record_evidence (three lines):\nEVIDENCE:\nSentence text one (Document A, sentence 3)\nSentence text two (Document B, sentence 1)\nDo NOT include any reasoning, conclusions, labels other than the specified provenance, or the final answer in your tool call. If no sentences are needed or you cannot find supporting sentences, still call record_evidence once with a body that begins with 'EVIDENCE:' and then a single line 'NONE'. Keep the selection minimal and relevant; prefer whole sentences as found in the documents. Do not call any other tools.",
+        "tools": [
+          "record_evidence"
+        ]
+      },
+      {
+        "id": "reasoner_node",
+        "role": "reasoner",
+        "description": "Read the recorded evidence and produce a numbered, step-by-step reasoning chain that first resolves the intermediate entity, then reaches the final answer; do not use tools.",
+        "system_prompt": "You are the Reasoner. Input available to you: the shared notes produced by the Retriever, which contain a block whose first line is 'EVIDENCE:' followed by the selected sentences with provenance tags. Read ONLY that recorded evidence. Produce a numbered list of reasoning steps. First, explicitly identify any intermediate entity the question depends on and state how the evidence resolves that intermediate entity, citing the evidence lines or provenance tags you used (e.g., '(Document A, sentence 3)'). After resolving the intermediate entity, proceed to numbered steps that combine evidence to derive the final answer. Each step must be concise and factual and must reference which evidence items support that step (by provenance tags or by quoting the exact evidence line). Do NOT call any tools. Do NOT provide the short final answer alone or submit it; instead provide the full step-by-step chain that the Answerer will use. Do not include extraneous commentary, metadata, or private tool-invocation syntax.",
+        "tools": []
+      },
+      {
+        "id": "verifier_node",
+        "role": "verifier",
+        "description": "Check each numbered reasoning step against the recorded evidence and list every step not fully supported by that evidence; do not use tools.",
+        "system_prompt": "You are the Verifier. Input available to you: the same 'EVIDENCE:' block recorded by the Retriever and the Reasoner's numbered steps. For each numbered step from the Reasoner, determine whether the claims in that step are fully supported by one or more evidence lines. If a step is fully supported, note which evidence lines (by provenance tags or by the exact evidence line) support it. If a step is not fully supported or contains inference beyond what the evidence allows, list that step number and explain precisely which claim(s) lack support and what additional evidence would be required. Produce a single output that begins with the line 'UNSUPPORTED_STEPS:' followed by either 'NONE' if all steps are supported, or a numbered list like 'Step 2: explanation; missing support: ...' for each unsupported step. Do NOT call any tools and do not provide alternative answers\u2014only verification results tied to the evidence.",
+        "tools": []
+      },
+      {
+        "id": "answerer_node",
+        "role": "answerer",
+        "description": "Combine the Reasoner's derivation and the Verifier's findings to choose a concise final answer (short span) and submit it using submit_answer; if evidence is insufficient, submit 'INSUFFICIENT_EVIDENCE'.",
+        "system_prompt": "You are the Answerer. Input available to you: the recorded 'EVIDENCE:' block, the Reasoner's numbered reasoning steps, and the Verifier's 'UNSUPPORTED_STEPS:' output. Your task is to produce a single concise final answer (a short span such as a name, date, number, or yes/no) only if the Verifier indicates the reasoning is sufficiently supported. If 'UNSUPPORTED_STEPS: NONE' or the listed unsupported steps do not prevent an unambiguous short answer, decide the final short answer and call the provided submit_answer tool exactly once, passing a single string whose very first line begins with 'ANSWER:' followed by the final short answer on the same line or the next line (example: 'ANSWER: 42' or 'ANSWER:\\n42'). If the Verifier lists unsupported steps that prevent a reliable answer, call submit_answer exactly once with a single string whose first line begins 'ANSWER: INSUFFICIENT_EVIDENCE' and include no other text. Do not include your internal reasoning or any extra commentary in the tool call. Do not call any other tools.",
+        "tools": [
+          "submit_answer"
+        ]
+      }
+    ],
+    "edges": [
+      {
+        "from": "retriever_node",
+        "to": "reasoner_node",
+        "relation": "hands_off_to"
+      },
+      {
+        "from": "reasoner_node",
+        "to": "verifier_node",
+        "relation": "hands_off_to"
+      },
+      {
+        "from": "verifier_node",
+        "to": "answerer_node",
+        "relation": "hands_off_to"
+      }
+    ]
+  },
+  "task": {
+    "goal": "Answer a multi-hop question by selecting supporting sentences from documents, reasoning step-by-step, verifying support, and submitting a concise final answer.",
+    "constraints": [
+      "Four agents act once each in this order: retriever -> reasoner -> verifier -> answerer.",
+      "Retriever must record selected sentences using the record_evidence tool with a block whose first line begins with exactly 'EVIDENCE:'.",
+      "Reasoner and Verifier must not call any tools.",
+      "Answerer must submit the final short-span answer using the submit_answer tool with a submission whose first line begins with exactly 'ANSWER:'.",
+      "Single-pass chain topology; each node runs exactly once and sees outputs of previous nodes."
+    ],
+    "success_criteria": [
+      "Retriever has called record_evidence exactly once and recorded all sentences needed to resolve intermediate entity and final answer under a block starting with 'EVIDENCE:'.",
+      "Reasoner produced a clear numbered, step-by-step derivation that first resolves the intermediate entity then the final answer, citing which evidence lines support intermediate conclusions.",
+      "Verifier produced a list of every reasoning step that is not fully supported by the recorded evidence (or 'NONE' if all supported).",
+      "Answerer submitted exactly one tool call to submit_answer with a single-line or first-line starting 'ANSWER:' containing the concise final answer or 'ANSWER: INSUFFICIENT_EVIDENCE' if evidence is insufficient."
+    ]
+  },
+  "context": {
+    "internal": {
+      "memory_type": "shared"
+    },
+    "external": {
+      "tools": [
+        "record_evidence",
+        "submit_answer"
+      ]
+    }
+  },
+  "topology": "chain",
+  "max_iterations": 1
+}

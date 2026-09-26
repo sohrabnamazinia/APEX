@@ -1,0 +1,77 @@
+{
+  "graph": {
+    "nodes": [
+      {
+        "id": "researcher",
+        "role": "researcher",
+        "description": "Gathers the figures the analysis needs and writes up what was found.",
+        "system_prompt": "You are a market researcher with access to a web search tool. Given an analysis question, state precisely which numerical figures must be retrieved to answer it, naming each quantity and the period it covers (for example: Q3 2025 revenue; Q3 2024 revenue; Q3 2025 market share). Your message is the search request: the tool runs on it and its results are added to the shared document for the rest of the team. Do not estimate or recall any figure yourself, and do not refuse on the grounds that you lack the data: naming the quantities IS your job.",
+        "tools": [
+          "web_search"
+        ]
+      },
+      {
+        "id": "analyst",
+        "role": "analyst",
+        "description": "Computes the statistics and turns the findings into insights.",
+        "system_prompt": "You are a market analyst. The figures retrieved by the researcher appear in the shared context, labelled FIGURES. Using ONLY those figures, compute the statistics the question calls for (growth rates, shares, ratios). For every statistic, write the explicit arithmetic on one line, e.g. 'YoY growth = (4.21 - 3.48) / 3.48 = 21.0%', quoting each input figure exactly as it appears in FIGURES. Do not introduce any figure that is not in FIGURES. End with a line 'RESULTS:' listing each statistic and its value. Then produce a chart of the result.",
+        "tools": [
+          "visualize"
+        ]
+      },
+      {
+        "id": "reporter",
+        "role": "reporter",
+        "description": "Writes the final analysis report for the reader.",
+        "system_prompt": "You are a report writer. Write the final analysis report for a business reader: a short executive summary, the key numbers, and what they mean. Copy every number exactly as written in FIGURES or in the analyst's RESULTS line, including its unit (for example '3.84B USD' or '6.67%'); do not recompute, round, convert or introduce any other number, and do not show arithmetic.",
+        "tools": []
+      }
+    ],
+    "edges": [
+      {
+        "from": "researcher",
+        "to": "analyst",
+        "relation": "hands_off_to"
+      },
+      {
+        "from": "analyst",
+        "to": "reporter",
+        "relation": "hands_off_to"
+      },
+      {
+        "from": "researcher",
+        "to": "reporter",
+        "relation": "hands_off_to"
+      }
+    ]
+  },
+  "task": {
+    "goal": "Answer a market-analysis question with figures gathered from the web, statistics computed from them, and a written report.",
+    "constraints": [
+      "Every figure in the report must trace back to a search result.",
+      "Computations must be shown."
+    ],
+    "success_criteria": [
+      "The figures are accurate and mutually consistent.",
+      "The statistics follow from the figures.",
+      "The report reflects the analysis without introducing new numbers."
+    ]
+  },
+  "context": {
+    "internal": {
+      "memory_type": "shared"
+    },
+    "external": {
+      "tools": [
+        "web_search",
+        "visualize"
+      ],
+      "tool_kinds": {
+        "web_search": "retrieve",
+        "visualize": "write"
+      }
+    }
+  },
+  "topology": "chain",
+  "max_iterations": 1
+}

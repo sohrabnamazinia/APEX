@@ -17,8 +17,8 @@ where, and in what respect, the workflow is weak.
   repair success rate fraction of those instances whose repaired score reaches the healthy one
 
 Usage:
-    python -m experiments.eval_repair --eval outputs/experiments/main240.json \
-        --bench outputs/axebench/axebench_main240.json --per-kind 12
+    python -m experiments.eval_repair --eval outputs/experiments/main.json \
+        --bench data/axebench.json --per-kind 12
 """
 from __future__ import annotations
 
@@ -93,7 +93,7 @@ def weakness_removed(wf, inst: dict) -> bool:
 
 
 def main(eval_path: str, bench_path: str, per_kind: int, runs: int, workers: int,
-         out_path: str) -> None:
+         out_path: str, kinds: tuple | None = None, seed: int | None = None) -> None:
     ev = json.load(open(eval_path))
     bench_data = json.load(open(bench_path))
     by_id = {i["id"]: i for i in bench_data["instances"]}
@@ -102,11 +102,17 @@ def main(eval_path: str, bench_path: str, per_kind: int, runs: int, workers: int
     # A fixed, stratified subset chosen by id order, independent of any outcome.
     # Stratified across perturbation types within each kind (round-robin by id order).
     picked = []
-    for kind in ("agent", "edge", "tool", "memory"):
+    for kind in (kinds or ("agent", "edge", "tool", "memory")):
         groups: dict = defaultdict(list)
         for i in sorted(i for i, r in rows.items() if r["unit_kind"] == kind):
             groups[i.split("__")[0].split("@")[0]].append(i)
         order = [g for _, g in sorted(groups.items())]
+        if seed is not None:                      # a fresh random draw within the kind
+            import random as _rnd
+            r = _rnd.Random(seed)
+            for g in order:
+                r.shuffle(g)
+            r.shuffle(order)
         k = 0
         while len([p for p in picked if rows[p]["unit_kind"] == kind]) < per_kind and any(order):
             g = order[k % len(order)]
@@ -196,5 +202,10 @@ if __name__ == "__main__":
     ap.add_argument("--runs", type=int, default=2)
     ap.add_argument("--workers", type=int, default=8)
     ap.add_argument("--out", default="outputs/experiments/repair.json")
+    ap.add_argument("--kinds", nargs="*", default=None,
+                    help="restrict to these unit kinds (default: all four)")
+    ap.add_argument("--seed", type=int, default=None,
+                    help="draw the subset at random within each kind instead of by id order")
     a = ap.parse_args()
-    main(a.eval, a.bench, a.per_kind, a.runs, a.workers, a.out)
+    main(a.eval, a.bench, a.per_kind, a.runs, a.workers, a.out,
+         tuple(a.kinds) if a.kinds else None, a.seed)

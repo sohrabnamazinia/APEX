@@ -1,4 +1,4 @@
-"""Robustness of APEX across workflow topologies (appendix H).
+"""Robustness of APEX across workflow topologies.
 
 The main table runs one topology: the MARBLE coding team as a mesh, where every agent acts
 each round. This script regenerates the same faults, on the same tasks, for two other

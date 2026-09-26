@@ -1,7 +1,12 @@
 from apex.models import RubricNode
 
-EMA_ALPHA = 0.9
 
+def apply_verdict(node: RubricNode, score: float, *, round_number: int = 0, exam_id: str = "",
+                  evidence: str = "") -> None:
+    """APEX belief update: accumulate one judge verdict into the node's Beta evidence counts.
 
-def apply_ema_update(node: RubricNode, score: float, alpha: float = EMA_ALPHA) -> None:
-    node.update_confidence(score, alpha=alpha)
+    The verdict and the judge's evidence are also appended to the node's history, which is what
+    the examiner reads when deciding whether to resolve or expand the assertion.
+    """
+    node.add_verdict(score, round_number=round_number, exam_id=exam_id,
+                     evidence=evidence)

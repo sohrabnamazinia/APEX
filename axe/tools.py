@@ -1,10 +1,10 @@
-"""Tools — AXE's realization of the external execution context C_ext.
+"""Tools -- AXE's realization of the external execution context C_ext.
 
 A workflow's units act on the world through tools (code execution, file writes, search,
 etc.). AXE exposes tools through a small registry so a workflow spec can declare which
 tools each unit may use, and the engine can extend the built-in set without touching the
-core loop. The default built-ins operate on the shared `solution` artifact, which covers
-the coding workflows we target first.
+core loop. The default built-ins operate on the shared `solution` artifact: the code tools of
+the coding workflows, and the evidence and answer tools of the question-answering workflow.
 """
 from __future__ import annotations
 
@@ -44,6 +44,39 @@ def _revise_code(mem: SharedMemory, output: str) -> str:
     return f"revise_code: updated solution ({code.count(chr(10)) + 1} lines)"
 
 
+_MARKER = re.compile(r"^\s*(EVIDENCE|ANSWER)\s*:\s*", re.I | re.M)
+
+
+def _section(text: str, marker: str) -> str | None:
+    """The text following the last `marker:` line of `text`, up to the next marker, or None."""
+    spans = [(m.group(1).upper(), m.end(), m.start()) for m in _MARKER.finditer(text)]
+    for i in range(len(spans) - 1, -1, -1):
+        name, start, _ = spans[i]
+        if name == marker:
+            end = spans[i + 1][2] if i + 1 < len(spans) else len(text)
+            body = text[start:end].strip()
+            return body or None
+    return None
+
+
+def _record_evidence(mem: SharedMemory, output: str) -> str:
+    evidence = _section(output, "EVIDENCE")
+    if evidence is None:
+        return "record_evidence: no EVIDENCE section found; notes unchanged"
+    mem.set_artifact("solution", "EVIDENCE:\n" + evidence)
+    return f"record_evidence: wrote {evidence.count(chr(10)) + 1} line(s) of evidence"
+
+
+def _submit_answer(mem: SharedMemory, output: str) -> str:
+    answer = _section(output, "ANSWER")
+    if answer is None:
+        return "submit_answer: no ANSWER line found; answer unchanged"
+    answer = answer.split("\n")[0].strip()
+    notes = re.split(r"\n?ANSWER:", mem.get_artifact("solution") or "")[0].rstrip()
+    mem.set_artifact("solution", (notes + "\n" if notes else "") + "ANSWER: " + answer)
+    return f"submit_answer: answer set to {answer!r}"
+
+
 @dataclass
 class ToolRegistry:
     """Maps tool names to their handlers. Extend via `register`."""
@@ -56,6 +89,8 @@ class ToolRegistry:
             _tools={
                 "create_code": _create_code,
                 "revise_code": _revise_code,
+                "record_evidence": _record_evidence,
+                "submit_answer": _submit_answer,
             }
         )
 

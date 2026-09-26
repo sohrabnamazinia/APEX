@@ -1,4 +1,4 @@
-"""Human-readable progress logging for AXE — used by both the library and the CLI.
+"""Human-readable progress logging for AXE -- used by both the library and the CLI.
 
 Logging is ON by default (the point is that every compile/execute/validate narrates what
 it is doing). Silence it with `axe.set_verbose(False)`. Output goes to stdout so it reads
@@ -35,16 +35,16 @@ def step(msg: str) -> None:
 
 
 def ok(msg: str) -> None:
-    _emit(f"   ✓ {msg}")
+    _emit(f"   + {msg}")
 
 
 def warn(msg: str) -> None:
-    _emit(f"   ⚠ {msg}")
+    _emit(f"   ! {msg}")
 
 
 def detail(msg: str) -> None:
-    _emit(f"     – {msg}")
+    _emit(f"     - {msg}")
 
 
 def done(msg: str) -> None:
-    _emit(f"✔ {msg}")
+    _emit(f"done: {msg}")

@@ -1,13 +1,13 @@
 """MARBLE coding benchmark interface.
 
 Provides access to the MARBLE coding *data* (the 100 SRDD-derived task specs and the
-3-agent developer team), and runs it through **AXE** — not MARBLE's own runtime. The team
+3-agent developer team), and runs it through **AXE** -- not MARBLE's own runtime. The team
 is a single workflow `W`; the 100 tasks are `task_input`s fed to it.
 
 Two ways it's used:
-  1. Directly — `MarbleCoding().run(task_id)` executes the team on one task via AXE.
-  2. Through APEX — `MarbleCoding().workflow()` hands the same `W` to APEX, which runs it
-     itself (APEX → node4 → AXE) for adaptive, iterative evaluation.
+  1. Directly -- `MarbleCoding().run(task_id)` executes the team on one task via AXE.
+  2. Through APEX -- `MarbleCoding().workflow()` hands the same `W` to APEX, which runs it
+     itself (APEX -> node4 -> AXE) for adaptive, iterative evaluation.
 """
 from __future__ import annotations
 
@@ -26,11 +26,11 @@ from apex.models import (
 from axe.engine import execute
 
 _HERE = os.path.dirname(os.path.abspath(__file__))
-# The workflow file can be overridden (APEX_WORKFLOW_PATH) so the same pipeline runs the
-# topology variants of the team used in the robustness study, without touching the default.
+# The workflow and task files can be overridden (APEX_WORKFLOW_PATH, APEX_TASKS_PATH) so the
+# same pipeline runs other workflows and task sets without touching the defaults.
 DEFAULT_WORKFLOW = os.environ.get(
     "APEX_WORKFLOW_PATH", os.path.join(_HERE, "coding_workflow.json"))
-DEFAULT_TASKS = os.path.join(_HERE, "coding_tasks.jsonl")
+DEFAULT_TASKS = os.environ.get("APEX_TASKS_PATH", os.path.join(_HERE, "coding_tasks.jsonl"))
 
 
 def _load_workflow(path: str) -> WorkflowDefinition:

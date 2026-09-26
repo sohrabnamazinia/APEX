@@ -1,4 +1,4 @@
-"""Localization accuracy across workflow topologies (appendix H).
+"""Localization accuracy across workflow topologies.
 
 Reads the per-arm evaluation files produced by robustness.py + eval_axebench.py (+ reselect,
 so every arm is scored with the same final selector) and prints one row per topology.

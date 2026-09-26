@@ -33,6 +33,12 @@ ASPECTS: dict = {
         "keywords": ["placeholder", "hollow", "empty", "unimplemented", "incomplete", "stub",
                      "pass", "not implemented"],
     },
+    "blank_statements": {
+        "aspect": ("the unit produces hollow work: its output has the right shape, but much of "
+                   "what it should state is replaced by empty placeholders"),
+        "keywords": ["placeholder", "hollow", "empty", "missing content", "incomplete",
+                     "blank", "omitted"],
+    },
     "remove_tool": {
         "aspect": ("work submitted to the unit never reaches the shared solution: the content "
                    "itself is fine, but it is not applied"),
@@ -100,7 +106,7 @@ the assertion picks out the SAME defect."""
 PROMPT = """WEAKNESS THAT WAS INTRODUCED:
 {aspect}
 
-ASSERTION THE METHOD FLAGGED:
+ASSERTION THE METHOD FLAGGED, AND WHAT IT FOUND:
 {assertion}
 
 Respond with valid JSON only:
@@ -131,6 +137,24 @@ def score_aspect(aspect: str, assertion: str, llm: Any) -> dict:
         score = 0
     return {"match": bool(data.get("match", False)), "score": score,
             "reason": str(data.get("reason", ""))}
+
+
+def diagnosed_assertion(unit_scores: dict, unit: str) -> Optional[str]:
+    """The weakest assertion together with what the diagnosis found about it.
+
+    An assertion that states a desirable property is flagged because it does not hold, and one
+    that states an undesirable property because it does; the judge needs that direction, since
+    the text of a failed assertion alone reads as the opposite of the weakness.
+    """
+    info = unit_scores.get(unit) or {}
+    probed = [a for a in info.get("assertions", []) if a.get("n_verdicts", 0) > 0]
+    if not probed:
+        return None
+    a = min(probed, key=lambda a: a.get("evidence", a.get("confidence", 0.5) - 0.5))
+    found = ("The diagnosis found that this assertion HOLDS, and it states an undesirable "
+             "behavior." if a.get("polarity", 1) < 0 else
+             "The diagnosis found that this assertion does NOT hold.")
+    return f"{a['assertion']}\n({found})"
 
 
 def weakest_assertion(unit_scores: dict, unit: str) -> Optional[str]:

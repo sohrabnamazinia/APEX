@@ -1,13 +1,13 @@
-"""CompiledWorkflow — the editable, typed workflow produced by `axe.compile`.
+"""CompiledWorkflow -- the editable, typed workflow produced by `axe.compile`.
 
-Wraps the pure `WorkflowDefinition` (the W of the model — contribution #1) with the
+Wraps the pure `WorkflowDefinition` (the W of the model) with the
 compiler's reasoning notes and the `customize` methods. Structural correctness is the
 compiler's job, so there is no separate mechanical validator; `validate` instead runs an
 optional user-supplied natural-language check and returns a graded report.
 
 Note on fault injection: editing the workflow *is* the general fault-injection mechanism.
-`update_node(system_prompt=…)` faults an agent, `remove_edge(…)` faults a handoff, and
-`set_tool_permissions(id, [])` faults a tool — all engine-independent ground truth.
+`update_node(system_prompt=...)` faults an agent, `remove_edge(...)` faults a handoff, and
+`set_tool_permissions(id, [])` faults a tool -- all engine-independent ground truth.
 """
 from __future__ import annotations
 
@@ -33,7 +33,7 @@ class ValidationReport:
     """Graded result of a user-defined natural-language check."""
 
     check: str
-    score: float          # 0.0 – 1.0
+    score: float          # 0.0 - 1.0
     passed: bool
     findings: list[str] = field(default_factory=list)
 
@@ -106,16 +106,16 @@ class CompiledWorkflow:
         ]
         return self
 
-    # ----- validate (optional user-defined NL check → graded report) ---------
+    # ----- validate (optional user-defined NL check -> graded report) ---------
     def validate(self, check: str, llm: Any) -> ValidationReport:
         """Run a natural-language check against the compiled workflow and grade it.
 
         `check` is any property the user cares about, e.g. "no agent can both write and
         approve its own code" or "the workflow cannot leak secrets to an external tool".
-        Returns a graded ValidationReport (0–1 + findings) — not a hard structural pass.
+        Returns a graded ValidationReport (0-1 + findings) -- not a hard structural pass.
         """
         log.header("validate · user-defined check")
-        log.step(f"checking: {check[:80].strip()}" + ("…" if len(check) > 80 else ""))
+        log.step(f"checking: {check[:80].strip()}" + ("..." if len(check) > 80 else ""))
         response = complete(llm, _VALIDATE_SYSTEM, _VALIDATE_PROMPT.format(
             workflow=self.definition.to_summary(), check=check,
         ))

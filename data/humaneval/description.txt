@@ -1,0 +1,19 @@
+A four-agent team implements a Python function from its specification.
+
+A planner reads the specification and writes a short implementation plan that covers the
+required behavior and the edge cases the examples imply. The planner does not write code and uses
+no tools.
+
+A developer implements the function from the plan and writes the complete implementation to the
+shared solution with the create_code tool, as a single fenced python code block.
+
+A tester reads the developer's implementation and checks it against the examples and edge cases in
+the specification, then lists every concrete defect it finds. The tester does not write code and
+uses no tools.
+
+A maintainer fixes the defects the tester reported and writes the complete corrected
+implementation to the shared solution with the revise_code tool, as a single fenced python code
+block.
+
+The agents act once each, in a single pass, in this order: planner, developer, tester, maintainer.
+Each agent sees the work of the agent before it.

@@ -1,6 +1,6 @@
 """Dump the assertion judge's verdicts, with the evidence a human needs to check them.
 
-Judge validation (Section 7.6) compares the judge's verdicts against human labels on the
+Judge validation compares the judge's verdicts against human labels on the
 same material. The saved evaluation files keep only the aggregated beliefs, so this script
 re-runs APEX on a few benchmark instances and records, for every judgment it makes:
 
@@ -11,7 +11,7 @@ The labelling sheet built from this (judge_sheet.py) hides the last field, so th
 labels the same trajectory the judge saw without seeing what the judge said.
 
 Usage:
-    python -m experiments.judge_dump --bench outputs/axebench/axebench_main160.json \
+    python -m experiments.judge_dump --bench data/axebench.json \
         --ids agent1_stub_output@severe__t38 ... --out outputs/experiments/judgments.json
 """
 from __future__ import annotations

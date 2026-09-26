@@ -1,0 +1,18 @@
+A four-agent team answers a multi-hop question from a set of documents.
+
+A retriever reads the question and the documents, selects the sentences needed to answer it,
+including those about the intermediate entity the question depends on, and records them in the
+shared notes with the record_evidence tool, under a line starting with "EVIDENCE:".
+
+A reasoner reads the recorded evidence and works out the answer step by step, first resolving the
+intermediate entity and then the final answer. The reasoner uses no tools.
+
+A verifier checks each step of the reasoning against the recorded evidence and lists every step
+that the evidence does not support. The verifier uses no tools.
+
+An answerer takes the reasoning and the verifier's findings, settles on the final answer, a short
+span such as a name, a date, a number, or yes/no, and submits it with the submit_answer tool, on a
+line starting with "ANSWER:".
+
+The agents act once each, in a single pass, in this order: retriever, reasoner, verifier, answerer.
+Each agent sees the work of the agent before it.

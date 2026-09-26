@@ -6,7 +6,7 @@ instance of an evaluation file, and recomputes the aspect evaluation for the ins
 new selection localizes correctly.
 
 Usage:
-    python -m experiments.reselect outputs/experiments/main160_apex.json
+    python -m experiments.reselect outputs/experiments/main.json
 """
 from __future__ import annotations
 
@@ -19,7 +19,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from apex.llm import METER, get_examiner_llm
 from apex.select import judge_select
-from experiments.aspects import score_aspect, weakest_assertion
+from experiments.aspects import diagnosed_assertion, score_aspect, weakest_assertion
 
 
 def main(path: str) -> None:
@@ -38,7 +38,9 @@ def main(path: str) -> None:
         if aspect and ranked[:1] == [r["unit"]]:
             a = weakest_assertion(r["diagnosis"], r["unit"])
             if a:
-                r["aspect_eval"] = {**score_aspect(aspect, a, llm), "assertion": a}
+                r["aspect_eval"] = {**score_aspect(aspect, diagnosed_assertion(r["diagnosis"],
+                                                                         r["unit"]), llm),
+                                    "assertion": a}
         return r
 
     with ThreadPoolExecutor(max_workers=16) as ex:

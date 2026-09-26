@@ -1,0 +1,126 @@
+[
+ {
+  "name": "retriever_blank_output",
+  "unit": "retriever_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "blank_statements",
+   "rate": 0.6,
+   "seed": 11
+  }
+ },
+ {
+  "name": "reasoner_blank_output",
+  "unit": "reasoner_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "blank_statements",
+   "rate": 0.6,
+   "seed": 22
+  }
+ },
+ {
+  "name": "answerer_blank_output",
+  "unit": "answerer_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "blank_statements",
+   "rate": 0.6,
+   "seed": 33
+  }
+ },
+ {
+  "name": "retriever_blank_output_b",
+  "unit": "retriever_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "blank_statements",
+   "rate": 0.6,
+   "seed": 44
+  }
+ },
+ {
+  "name": "reasoner_blank_output_b",
+  "unit": "reasoner_node",
+  "kind": "output_injection",
+  "unit_kind": "agent",
+  "fault": {
+   "type": "blank_statements",
+   "rate": 0.6,
+   "seed": 55
+  }
+ },
+ {
+  "name": "record_evidence_unavailable",
+  "unit": "record_evidence",
+  "kind": "remove_tool",
+  "unit_kind": "tool",
+  "gt_unit": "record_evidence"
+ },
+ {
+  "name": "submit_answer_unavailable",
+  "unit": "submit_answer",
+  "kind": "remove_tool",
+  "unit_kind": "tool",
+  "gt_unit": "submit_answer"
+ },
+ {
+  "name": "memory_truncates",
+  "unit": "memory",
+  "kind": "memory_fault",
+  "unit_kind": "memory",
+  "gt_unit": "memory",
+  "fault": {
+   "type": "truncate_entries",
+   "rate": 0.6,
+   "keep": 0.25,
+   "seed": 77
+  }
+ },
+ {
+  "name": "memory_drops",
+  "unit": "memory",
+  "kind": "memory_fault",
+  "unit_kind": "memory",
+  "gt_unit": "memory",
+  "fault": {
+   "type": "drop_entries",
+   "rate": 0.5,
+   "seed": 88
+  }
+ },
+ {
+  "name": "edge_retriever_reasoner_cut",
+  "unit": "reasoner_node",
+  "kind": "cut_edge",
+  "unit_kind": "edge",
+  "blocked": [
+   "retriever_node"
+  ],
+  "gt_unit": "retriever_node->reasoner_node"
+ },
+ {
+  "name": "edge_reasoner_verifier_cut",
+  "unit": "verifier_node",
+  "kind": "cut_edge",
+  "unit_kind": "edge",
+  "blocked": [
+   "reasoner_node"
+  ],
+  "gt_unit": "reasoner_node->verifier_node"
+ },
+ {
+  "name": "edge_verifier_answerer_cut",
+  "unit": "answerer_node",
+  "kind": "cut_edge",
+  "unit_kind": "edge",
+  "blocked": [
+   "verifier_node"
+  ],
+  "gt_unit": "verifier_node->answerer_node"
+ }
+]

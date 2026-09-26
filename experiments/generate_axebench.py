@@ -134,6 +134,7 @@ def generate(
     workers: int = 6,
     task_seed: int = 7,
     out_path: Optional[str] = None,
+    exclude_from: Optional[str] = None,
 ) -> str:
     bench = MarbleCoding()
     worker = get_workflow_llm()
@@ -148,6 +149,11 @@ def generate(
     severities = severities or ["severe"]
 
     tasks = [t["task_id"] for t in bench.sample(n_tasks, seed=task_seed)]
+    if exclude_from:
+        # Extend an existing split: skip the tasks it already covers, so the instances that
+        # have been evaluated stay exactly as they are.
+        done = {i["task_id"] for i in json.load(open(exclude_from))["instances"]}
+        tasks = [t for t in tasks if t not in done]
 
     # The instance grid. A severity level only applies to perturbations that have one
     # (output corruption); revoking a tool or severing a channel is all-or-nothing.
@@ -281,7 +287,9 @@ if __name__ == "__main__":
     ap.add_argument("--workers", type=int, default=6)
     ap.add_argument("--task-seed", type=int, default=7)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--exclude-from", default=None,
+                    help="skip the tasks already covered by this benchmark file")
     a = ap.parse_args()
     generate(n_tasks=a.tasks, unit_kinds=a.units, severities=a.severities,
              max_iterations=a.max_iterations, workers=a.workers,
-             task_seed=a.task_seed, out_path=a.out)
+             task_seed=a.task_seed, out_path=a.out, exclude_from=a.exclude_from)

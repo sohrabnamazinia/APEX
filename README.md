@@ -1,173 +1,195 @@
-# APEX
-**Adaptive Progressive Examination of LLM-based Multi-Agent Workflows**
+# APEX: Adaptive Progressive Examination of Agentic Workflows
 
-APEX is a research framework for systematically evaluating LLM-based agentic workflows. Unlike static one-shot evaluation, APEX adaptively generates targeted exam questions over multiple rounds, progressively resolving uncertainty about where a workflow fails and which component is responsible.
+APEX localizes weaknesses in LLM-based agentic workflows at the level of their units (agents,
+channels, shared memory and tools) and identifies the aspect in which each weak unit is weak. It
+does so before a failure occurs, by examining the workflow instead of reading a failed trajectory:
+it builds a rubric tree of per-unit assertions from the workflow specification, runs the probes
+whose verdicts would most reduce its uncertainty about those assertions, and returns the weak units,
+ranked, each with the assertions it fails.
 
----
+This repository contains APEX, the AXE execution engine, the AXEBench benchmark, the baselines, and
+the scripts behind every experiment.
 
-## How it works
-
-APEX models a workflow as W = (G, T, C) — a graph of agents, a task specification, and an execution context. It maintains a hierarchical rubric tree R of assertions about workflow behaviour, and updates beliefs over those assertions via targeted examination rounds.
-
-Each round:
-1. **Node 2 — Expansion**: broad uncertain leaf assertions are decomposed into more specific children
-2. **Node 3 — Exam Generation**: targeted coding questions are generated for the most uncertain assertions, selected via MMR + RDUG
-3. **Node 4 — Evaluation**: questions are run through the target workflow, the examiner judges the trajectory, and beliefs are updated via EMA
-
-After all rounds, APEX outputs a ranked list of the weakest assertions and the workflow components responsible.
-
----
-
-## Project structure
+## Repository layout
 
 ```
-apex/
-  models.py                   — core dataclasses (RubricNode, RubricTree, ExamQuestion, APEXRound, ...)
-  runner.py                   — main APEX loop (orchestrates nodes 1–4)
-  llm.py                      — LLM factory (examiner: gpt-4o, workflow: gpt-4o-mini)
-  nodes/
-    node1_initialization.py   — build initial rubric tree from workflow definition
-    node2_expansion.py        — expand broad uncertain leaf assertions
-    node3_exam_generation.py  — generate and select targeted exam questions
-    node4_evaluator.py        — execute workflow, judge trajectory, update beliefs
-  tools/
-    ranking.py                — rank_by_uncertainty, mmr_select, rdug, avg_uncertainty
-    belief_update.py          — apply_ema_update (EMA belief revision)
-
-static_eval/
-  evaluator.py                — one-shot fixed-rubric baseline for comparison
-
-target_workflow/
-  agents.py                   — Planner, Coder, Verifier agent implementations
-  executor.py                 — execute_workflow tool (runs the 3-agent pipeline)
-
-inputs/
-  coding_workflow.json        — workflow definition (graph, task, context)
-
-outputs/
-  run_YYYYMMDD_HHMMSS/        — timestamped results per run
-    apex_rubric_tree.json
-    apex_mappings.json
-    apex_rounds.json
-    static_result.json
-    comparison.json
-
-experiment.py                 — top-level entry point
+apex/                  the examiner
+  nodes/node1_*.py       rubric tree construction from the workflow specification
+  nodes/node2_*.py       node expansion (resolve, expand or keep each open assertion)
+  nodes/node3_*.py       probe selection (RDUG scoring and MMR selection)
+  nodes/node4_*.py       probe execution through AXE, judging and belief update
+  tools/ranking.py       RDUG and MMR
+  select.py              localizer (APEX) and the score-only variant (APEX-rule)
+  repair.py              repair of a workflow from a diagnosis
+  models.py              workflow, rubric tree and Beta belief state
+  llm.py                 model configuration and token accounting
+axe/                   execution engine: compilation, execution with per-turn footprints,
+                       and unit-level perturbation (agents, tools, channels, memory)
+baselines/whowhen.py   all-at-once, step-by-step and binary-search failure attribution
+marble/                the coding workflow (three agents), its topology variants, and the
+                       100 coding tasks it is run on
+target_workflow/       the Exec(W, probe) interface APEX uses to run a workflow through AXE
+experiments/           benchmark generation, evaluation, repair, robustness, validation, summaries
+data/                  AXEBench, and the tasks, workflow and perturbations of the second coding
+                       workflow (data/humaneval/) and of the question-answering workflow
+                       (data/hotpotqa/)
 ```
 
----
-
-## Key design choices
-
-| Component | Design |
-|---|---|
-| Uncertainty | Binary entropy H(p) — peaks at 1.0 when conf=0.5 |
-| Resolution criterion | H < 0.97 — equivalent to conf ≥ 0.62 or ≤ 0.38 |
-| Belief update | EMA: conf ← (1−α)·conf + α·score, α=0.7 |
-| Question scoring | RDUG: Σ u(aᵢ)·γ^(i−1), γ=0.5 |
-| Question selection | MMR: λ·RDUG − (1−λ)·max Jaccard, λ=0.8 |
-| Examiner LLM | gpt-4o (evaluates the workflow) |
-| Workflow LLM | gpt-4o-mini (the system being evaluated) |
-| Max rounds | 5 |
-| Pool size | 4 candidate questions per round |
-| Selected per round | TOP_K = 1 |
-
----
-
-## AXE — Agentic eXecution Engine
-
-AXE is APEX's reference engine for the workflow model `W=(G,T,C,τ)`. It **compiles** a
-plain-English description of a multi-agent workflow into a typed, editable workflow, and
-**executes** it on any task, producing the trajectory APEX examines. Core rule: one node =
-one LLM-based decision unit; one activation = one LLM call.
-
-```
-English  →  axe.compile  →  W  →  axe.execute(W, task)  →  τ
-```
-
-### Interactive session (CLI)
-
-From the repo root, start a persistent session that holds one workflow in memory:
-
-```bash
-python -m axe
-```
-
-Inside the session:
-
-- `help` — list all commands
-- `help <command>` — show that command's **description and an example**
-
-Typical flow: `compile …` (or `load <spec.json>`) → `show` → `execute <task>`.
-
-| command | purpose |
-|---|---|
-| `compile <english>` | build a workflow from a description |
-| `load <path.json>` | load an existing workflow spec (no API cost) |
-| `show` | print units, edges, topology, metadata |
-| `execute <task>` | run the workflow on a task |
-| `prompt <id> :: <text>` | customize a unit's system prompt |
-| `validate <check>` | grade the workflow against a natural-language property |
-| `tools` / `verbose` / `quit` | set tools / toggle logs / exit |
-
-### From Python
-
-```python
-import axe
-from apex.llm import get_examiner_llm, get_workflow_llm
-
-wf = axe.compile(
-    "A planner plans, a coder writes Python, a reviewer checks bugs and edge cases.",
-    tools=["create_code"], llm=get_examiner_llm(),
-)
-traj = axe.execute(wf, "Implement is_prime(n).", get_workflow_llm())
-```
-
-Both paths print human-readable progress logs (silence with `axe.set_verbose(False)`), and
-both require `OPENAI_API_KEY` in `.env`. For experiments, create a controlled **variant**
-with `axe.variant(wf, "verifier", system_prompt="…")` — it clones the workflow and applies
-the change, leaving the baseline untouched.
-
----
+In the code, a channel between two agents is a unit of kind `edge` (for example
+`agent1<->agent2`).
 
 ## Setup
 
-1. Clone the repo and install dependencies:
+Python 3.9 or later.
 
 ```bash
 pip install -r requirements.txt
+echo "OPENAI_API_KEY=<your key>" > .env
 ```
 
-2. Create a `.env` file in the root with your OpenAI key:
+APEX (examiner, judge, localizer) and the baselines run on `gpt-5-mini`; the examined workflow runs
+on `gpt-4o-mini`. Both can be changed with `APEX_EXAMINER_MODEL` and `APEX_WORKFLOW_MODEL`.
 
-```
-OPENAI_API_KEY=sk-...
-```
+## AXEBench
 
-3. Run the experiment:
+| file | contents |
+|---|---|
+| `data/axebench.json` | 1,200 instances: 100 coding tasks, each with 12 perturbations (500 agents, 300 channels, 200 tools, 200 memory) |
+| `data/axebench_severity.json` | 67 agent and memory instances at the faint, subtle and moderate severity levels |
+| `data/splits.json` | instance ids of the main evaluation subset (165), the ablation subset (45), the HumanEval evaluation subset (80) and the HotpotQA evaluation subset (84) |
+| `data/axebench_mesh_humaneval.json` | 1,968 instances: the same three-agent workflow on the 164 HumanEval problems |
+| `data/humaneval/axebench_humaneval.json` | 1,964 instances: a second, four-agent chain workflow on the 164 HumanEval problems |
+| `data/axebench_chain_marble.json` | 1,200 instances: the four-agent chain workflow on the 100 coding tasks |
+| `data/hotpotqa/axebench_hotpotqa.json` | 142 instances: a four-agent question-answering workflow on 12 HotpotQA questions |
+
+The coding part of AXEBench crosses two workflows with two task sources, 6,332 instances in total;
+the question-answering part extends it beyond coding.
+
+Each instance carries the full workflow specification, the task, the perturbation that was applied
+(`perturbation`), the perturbed unit (`unit`, the label), a plain statement of the weakened aspect
+(`aspect`), and the perturbed trajectory. `healthy_trajectory_ref` points into the file's
+`healthy_runs`, the unperturbed run of the same task. An instance is kept only if the perturbation
+changed the recorded behavior of the run.
+
+The HumanEval split uses a second workflow, a four-agent chain (planner, developer, tester,
+maintainer) that AXE compiled from `data/humaneval/description.txt`, with its own perturbations
+(`data/humaneval/faults.json`) and the HumanEval problems as tasks (`data/humaneval/tasks.jsonl`).
+Any experiment runs on it by setting
 
 ```bash
-python experiment.py
+export APEX_WORKFLOW_PATH=data/humaneval/workflow.json
+export APEX_TASKS_PATH=data/humaneval/tasks.jsonl
+export APEX_FAULTS_PATH=data/humaneval/faults.json
 ```
 
-Results are saved to `outputs/run_YYYYMMDD_HHMMSS/`.
+The question-answering workflow is a four-agent chain (retriever, reasoner, verifier, answerer)
+compiled from `data/hotpotqa/description.txt`, with the tools `record_evidence` and `submit_answer`
+and its own perturbations (`data/hotpotqa/faults.json`). Its agents are perturbed by replacing part
+of what they state with placeholders (`blank_statements`) instead of emptying function bodies. The
+tasks are built from the HotpotQA distractor dev set:
 
----
+```bash
+python -m experiments.prepare_hotpotqa --parquet <hotpot_dev_distractor.parquet> \
+    --out data/hotpotqa/tasks.jsonl
+export APEX_WORKFLOW_PATH=data/hotpotqa/workflow.json
+export APEX_TASKS_PATH=data/hotpotqa/tasks.jsonl
+export APEX_FAULTS_PATH=data/hotpotqa/faults.json
+```
 
-## Output files
+To regenerate the benchmark:
 
-| File | Contents |
-|---|---|
-| `apex_rubric_tree.json` | Full rubric tree after all rounds — confidence, entropy, components per node |
-| `apex_mappings.json` | Assertion → component map sorted by confidence ascending (weakest first) |
-| `apex_rounds.json` | Per-round trace — exam questions, agent trajectories, assertion scores |
-| `static_result.json` | One-shot baseline scores for all leaf assertions |
-| `comparison.json` | Side-by-side APEX vs. static summary |
+```bash
+python -m experiments.generate_axebench --tasks 100 --units agent tool edge memory \
+    --severities severe --task-seed 7 --out data/axebench.json
+```
 
----
+## Reproducing the experiments
 
-## Workflow under evaluation
+Results are written to `outputs/`, which is not tracked.
 
-The default target is a **Planner → Coder → Verifier** coding workflow where the verifier has a deliberately planted weakness — it checks only syntax and structure, not semantic correctness or edge cases. APEX is designed to localise this weakness through adaptive probing.
+**Localization accuracy.** APEX, APEX-rule, the three baselines and random on the main subset:
 
-To evaluate a different workflow, replace `inputs/coding_workflow.json` with your own workflow definition following the same schema (graph, task, context).
+```bash
+python -m experiments.eval_axebench --bench data/axebench.json --split main \
+    --out outputs/experiments/main.json
+python -m experiments.reselect outputs/experiments/main.json      # -> main_final.json
+python -m experiments.summarize_main main=outputs/experiments/main_final.json
+```
+
+`reselect.py` applies the final localizer to the saved diagnoses without re-executing anything;
+every reported APEX number is scored this way. The HumanEval and HotpotQA results use the same
+commands with the environment variables above, the corresponding benchmark file, and
+`--split humaneval` or `--split hotpotqa`.
+
+**Execution-matched baselines.** APEX-random is `APEX_ABLATION=random` with `--methods apex`: it
+selects probes at random but keeps APEX's own rubric, judge, localizer and probe budget.
+All-at-once x10 is `multirun_baseline.py`, which gives all-at-once ten executions of the
+perturbed workflow instead of one:
+
+```bash
+python -m experiments.multirun_baseline --bench data/axebench.json --split main --runs 10 \
+    --out outputs/experiments/main_aao10.json
+```
+
+**Aspects.** `rescore_aspects.py` recomputes the aspect evaluation of a finished run without
+changing its predictions.
+
+**Severity.** The same evaluation on the severity instances, restricted to APEX and the baselines:
+
+```bash
+python -m experiments.eval_axebench --bench data/axebench_severity.json \
+    --methods apex all_at_once step_by_step binary_search --out outputs/experiments/severity.json
+```
+
+**Ablations.** Set `APEX_ABLATION` to `single_round`, `flat` or `random` and evaluate APEX on the
+ablation subset:
+
+```bash
+APEX_ABLATION=flat python -m experiments.eval_axebench --bench data/axebench.json \
+    --split ablation --methods apex --out outputs/experiments/abl_flat.json
+python -m experiments.reselect outputs/experiments/abl_flat.json
+python -m experiments.summarize_ablation full=outputs/experiments/main_final.json \
+    flat=outputs/experiments/abl_flat_final.json single_round=... random=...
+```
+
+**Cost.** `APEX_TOP_K` sets the number of probes selected per round (B) and `APEX_MAX_ROUNDS` caps
+the number of rounds; token usage is recorded in every output file.
+
+**Repair.** Each instance is run healthy, perturbed, repaired from APEX's diagnosis, and repaired
+without it, and every final solution is scored by the same grader:
+
+```bash
+python -m experiments.eval_repair --eval outputs/experiments/main.json \
+    --bench data/axebench.json --per-kind 12 --out outputs/experiments/repair.json
+```
+
+**Robustness.** `robustness.py` generates instances for one topology variant of the workflow
+(`chain`, `star` or `mesh`); each is then evaluated and summarized like the main results. Setting
+`APEX_EXAMINER_MODEL=gpt-4o-mini` repeats an arm with a different examiner:
+
+```bash
+python -m experiments.robustness --arm chain --tasks 3 17 --out outputs/axebench/rob_chain.json
+APEX_WORKFLOW_PATH=marble/coding_workflow_chain.json python -m experiments.eval_axebench \
+    --bench outputs/axebench/rob_chain.json --out outputs/experiments/rob_chain.json
+python -m experiments.summarize_robustness chain=outputs/experiments/rob_chain_final.json ...
+```
+
+**Validation.** `judge_dump.py` records every verdict of the assertion judge on a few instances;
+`judge_sheet.py`, `bench_sheet.py` and `aspect_sheet.py` build blind labelling sheets for the
+assertion judge, the benchmark labels and the aspect judge, with the answers withheld in a separate
+key; `judge_multi.py` and `aspect_sheet.py score` compute Fleiss' kappa among annotators and the
+agreement of the judge with their majority vote. Annotators' labels are not part of this
+repository.
+
+## Interactive use
+
+`python -m experiments.compile_workflow --description <file> --tools ... --out <file>` compiles a
+workflow from a natural-language description into a workflow file. `python -m axe` opens a shell that compiles a workflow from a natural-language description (asking
+about structural choices it cannot settle alone), loads one from JSON, and executes it on tasks.
+`python -m marble --run <task id>` runs the coding workflow on one of its tasks.
+
+## Acknowledgements
+
+The coding tasks and the three-agent coding workflow are taken from MultiAgentBench, the problems
+of the second coding task source from HumanEval (Chen et al., 2021), and the questions of the
+question-answering workflow from HotpotQA (Yang et al., 2018), distributed under CC BY-SA 4.0.

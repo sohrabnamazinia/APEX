@@ -1,4 +1,4 @@
-"""axe.compile — Natural-Language Agentic Workflow Compilation.
+"""axe.compile -- Natural-Language Agentic Workflow Compilation.
 
 Translates a plain-English description of a multi-agent workflow (nodes, relationships,
 tool permissions, goal, stopping behavior) into a validated, typed, editable workflow
@@ -6,6 +6,12 @@ tool permissions, goal, stopping behavior) into a validated, typed, editable wor
 entry/terminal nodes, goal coverage, tool permissions drawn only from the available set)
 is the compiler's responsibility; ambiguities/assumptions are surfaced as metadata rather
 than silently guessed.
+
+Compilation can also be INTERACTIVE: when `ask` is supplied, the compiler first inspects the
+description for decisions it cannot make safely on its own (how many units, who may write,
+which topology, when the workflow stops) and asks the user those questions before compiling.
+A guessed topology or a missed unit silently changes units(W) -- and therefore what can be
+diagnosed -- so asking is cheaper than compiling the wrong workflow.
 
 The compiled workflow is reusable: compile once, then `axe.execute(W, task_input)` many
 times with different task inputs.
@@ -82,15 +88,73 @@ Produce the workflow as JSON only:
 }}"""
 
 
+_CLARIFY_SYSTEM = """You are a multi-agent workflow compiler talking to the person who described the
+workflow. Before compiling, you identify what you genuinely cannot decide from their description.
+
+Ask ONLY about decisions that would change the resulting workflow's structure — how many units there
+are and what each is responsible for, who is allowed to write to the shared artifact (tool
+permissions), who communicates with whom, whether units act in sequence or all act each round, and
+when the workflow stops. Never ask about wording, style, or anything you can reasonably default.
+
+Ask nothing if the description already settles these. Be brief: at most 4 questions, one line each,
+each with a concrete suggested default so the user can simply accept it."""
+
+_CLARIFY_PROMPT = """WORKFLOW DESCRIPTION (natural language):
+{description}
+
+AVAILABLE TOOLS: {tools}
+
+Respond with valid JSON only:
+{{
+  "questions": [
+    {{"question": "one specific question", "suggested_default": "what you would assume otherwise"}}
+  ]
+}}
+Return an empty list if the description is already unambiguous."""
+
+
+def clarify(description: str, tools: Optional[list[str]] = None, llm: Any = None) -> list[dict]:
+    """Questions the compiler would need answered to compile `description` unambiguously."""
+    if llm is None:
+        from apex.llm import get_examiner_llm
+        llm = get_examiner_llm()
+    raw = complete(
+        llm,
+        _CLARIFY_SYSTEM,
+        _CLARIFY_PROMPT.format(
+            description=description.strip(),
+            tools=", ".join(tools or []) if tools else "(none provided)",
+        ),
+    )
+    try:
+        data = parse_json(raw)
+    except Exception:
+        return []
+    out = []
+    for q in data.get("questions", [])[:4]:
+        text = str(q.get("question", "")).strip()
+        if text:
+            out.append({"question": text, "suggested_default": str(q.get("suggested_default", "")).strip()})
+    return out
+
+
 def compile(
     description: str,
     tools: Optional[list[str]] = None,
     llm: Any = None,
+    ask: Any = None,
 ) -> CompiledWorkflow:
     """Compile a natural-language description into a typed, editable CompiledWorkflow.
 
     `tools` is the set of tool names the workflow is permitted to use. `llm` should be a
     capable examiner-grade model; if omitted, the APEX examiner LLM is used.
+
+    `ask`, if given, makes compilation interactive (human-in-the-loop): a callable taking
+    (question, suggested_default) and returning the user's answer as a string. The compiler
+    first asks about the decisions it cannot make safely -- unit count and responsibilities,
+    who may write, topology, stopping -- and compiles from the description PLUS those answers.
+    An empty answer accepts the suggested default. Pass `ask=input`-style callables for a CLI,
+    or omit it entirely for fully automatic compilation.
     """
     if llm is None:
         from apex.llm import get_examiner_llm
@@ -98,6 +162,23 @@ def compile(
 
     tool_names = tools or []
     log.header(f"compile · {len(description.strip())}-char spec")
+
+    answered: list[str] = []
+    if ask is not None:
+        questions = clarify(description, tools=tool_names, llm=llm)
+        if questions:
+            log.step(f"clarifying {len(questions)} ambiguity(ies) with the user")
+        for q in questions:
+            reply = (ask(q["question"], q["suggested_default"]) or "").strip()
+            resolved = reply or q["suggested_default"]
+            if resolved:
+                answered.append(f"- {q['question']} -> {resolved}")
+                log.detail(f"{q['question']} -> {resolved}")
+    if answered:
+        description = (description.strip()
+                       + "\n\nCLARIFICATIONS PROVIDED BY THE USER (authoritative — follow exactly):\n"
+                       + "\n".join(answered))
+
     log.step("translating natural language → workflow W (1 LLM call)")
     raw = complete(
         llm,
@@ -107,7 +188,7 @@ def compile(
             tools=", ".join(tool_names) if tool_names else "(none provided)",
         ),
     )
-    data = parse_json(raw)  # raises on malformed compiler output — surfaced to caller
+    data = parse_json(raw)  # raises on malformed compiler output -- surfaced to caller
 
     nodes = [
         AgentNode(
@@ -157,5 +238,5 @@ def compile(
         log.warn(w)
     for am in metadata.ambiguities:
         log.warn(f"ambiguity: {am}")
-    log.done("workflow ready — inspect/customize, then execute")
+    log.done("workflow ready - inspect/customize, then execute")
     return CompiledWorkflow(definition=definition, metadata=metadata)
