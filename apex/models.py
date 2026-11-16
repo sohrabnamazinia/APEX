@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import math
+import os
 import uuid
 from dataclasses import dataclass, field
 from typing import Optional
@@ -255,6 +256,10 @@ class RubricNode:
     @property
     def uncertainty(self) -> float:
         """Entropy of "does this assertion hold?" -- 1.0 with no evidence, -> 0 when decided."""
+        if os.environ.get("APEX_ABLATION") == "mean_entropy":
+            # Ablation: entropy of the posterior mean, which depends on the ratio of verdicts
+            # but not on how many there are.
+            return _binary_entropy(self.pos_ev / (self.pos_ev + self.neg_ev))
         return _binary_entropy(self.prob_true)
 
     @property

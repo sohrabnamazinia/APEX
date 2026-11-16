@@ -1,7 +1,8 @@
 """Recompute the aspect evaluation of a finished run, leaving every prediction untouched.
 
 Only the instances whose weak unit was localized correctly are scored, as in the main
-evaluation.
+evaluation. With `--missing-only`, an instance that already has an aspect evaluation keeps it
+and only the correctly localized instances without one are scored.
 
 Usage:
     python -m experiments.rescore_aspects outputs/experiments/main_final.json \
@@ -21,12 +22,14 @@ from apex.llm import get_examiner_llm
 from experiments.aspects import diagnosed_assertion, score_aspect, weakest_assertion
 
 
-def main(path: str, bench_path: str, out_path: str) -> None:
+def main(path: str, bench_path: str, out_path: str, missing_only: bool = False) -> None:
     d = json.load(open(path))
     aspects = {i["id"]: i.get("aspect") for i in json.load(open(bench_path))["instances"]}
     llm = get_examiner_llm()
 
     def one(r: dict) -> dict:
+        if missing_only and "aspect_eval" in r:
+            return r
         r.pop("aspect_eval", None)
         aspect = aspects.get(r["id"])
         if "diagnosis" in r and aspect and r["predictions"].get("apex", [])[:1] == [r["unit"]]:
@@ -50,5 +53,6 @@ if __name__ == "__main__":
     ap.add_argument("path")
     ap.add_argument("--bench", required=True)
     ap.add_argument("--out", default=None)
+    ap.add_argument("--missing-only", action="store_true")
     a = ap.parse_args()
-    main(a.path, a.bench, a.out or a.path.replace(".json", "_aspects.json"))
+    main(a.path, a.bench, a.out or a.path.replace(".json", "_aspects.json"), a.missing_only)

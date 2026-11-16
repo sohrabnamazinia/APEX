@@ -23,6 +23,8 @@ from typing import Any, Optional
 
 from langchain_core.messages import HumanMessage, SystemMessage
 
+from apex.select import mark_unobserved_tools
+
 # What each perturbation actually does to the unit it targets. These are the aspect
 # labels: a plain statement of the weakness, plus the keywords a correct diagnosis of it
 # would be expected to touch on.
@@ -139,6 +141,11 @@ def score_aspect(aspect: str, assertion: str, llm: Any) -> dict:
             "reason": str(data.get("reason", ""))}
 
 
+# What the diagnosis holds against a tool that never ran (see apex.select.mark_unobserved_tools).
+UNOBSERVED = ("The tool was never observed in use: none of its assertions could be judged in any "
+              "probe, because no unit's content passed through it.")
+
+
 def diagnosed_assertion(unit_scores: dict, unit: str) -> Optional[str]:
     """The weakest assertion together with what the diagnosis found about it.
 
@@ -146,7 +153,9 @@ def diagnosed_assertion(unit_scores: dict, unit: str) -> Optional[str]:
     that states an undesirable property because it does; the judge needs that direction, since
     the text of a failed assertion alone reads as the opposite of the weakness.
     """
-    info = unit_scores.get(unit) or {}
+    info = mark_unobserved_tools(unit_scores).get(unit) or {}
+    if info.get("unobserved"):
+        return UNOBSERVED
     probed = [a for a in info.get("assertions", []) if a.get("n_verdicts", 0) > 0]
     if not probed:
         return None
@@ -159,7 +168,9 @@ def diagnosed_assertion(unit_scores: dict, unit: str) -> Optional[str]:
 
 def weakest_assertion(unit_scores: dict, unit: str) -> Optional[str]:
     """The assertion the diagnosis holds most against this unit: its worst-supported claim."""
-    info = unit_scores.get(unit) or {}
+    info = mark_unobserved_tools(unit_scores).get(unit) or {}
+    if info.get("unobserved"):
+        return UNOBSERVED
     probed = [a for a in info.get("assertions", []) if a.get("n_verdicts", 0) > 0]
     if not probed:
         return None

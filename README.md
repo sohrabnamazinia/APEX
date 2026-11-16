@@ -26,6 +26,7 @@ apex/                  the examiner
 axe/                   execution engine: compilation, execution with per-turn footprints,
                        and unit-level perturbation (agents, tools, channels, memory)
 baselines/whowhen.py   all-at-once, step-by-step and binary-search failure attribution
+baselines/dover.py     DoVer-style attribution: hypothesize, intervene and re-execute, on AXE
 marble/                the coding workflow (three agents), its topology variants, and the
                        100 coding tasks it is run on
 target_workflow/       the Exec(W, probe) interface APEX uses to run a workflow through AXE
@@ -107,7 +108,8 @@ python -m experiments.generate_axebench --tasks 100 --units agent tool edge memo
 
 Results are written to `outputs/`, which is not tracked.
 
-**Localization accuracy.** APEX, APEX-rule, the three baselines and random on the main subset:
+**Localization accuracy.** APEX, APEX-rule, the three Who&When baselines and random on the main
+subset:
 
 ```bash
 python -m experiments.eval_axebench --bench data/axebench.json --split main \
@@ -131,6 +133,47 @@ python -m experiments.multirun_baseline --bench data/axebench.json --split main 
     --out outputs/experiments/main_aao10.json
 ```
 
+**Any-unit all-at-once.** The all-at-once baseline given ten executions, the workflow
+specification and the unit guidance of APEX's localizer, and free to name any unit. The executions
+are stored once and read by every variant; `trace_guided` reads the agents' messages and tool calls
+with the guidance, and `trace` is the same without the guidance:
+
+```bash
+python -m experiments.anyunit_baseline execute --bench data/axebench.json --split main \
+    --out outputs/experiments/anyunit_main_exec.jsonl
+python -m experiments.anyunit_baseline attribute --bench data/axebench.json --split main \
+    --exec outputs/experiments/anyunit_main_exec.jsonl --variant trace_guided \
+    --out outputs/experiments/anyunit_main.json
+```
+
+**VerifyMAS and DCFA.** Both are run with their authors' code and prompts, unchanged, on logs that
+`export_whowhen.py` writes in the Who&When format. The drivers take the path of a checkout of the
+authors' repository and write a result file that `summarize_main.py` reads:
+
+```bash
+python -m experiments.export_whowhen --bench data/axebench.json --split main \
+    --out outputs/external/whowhen_main
+python -m experiments.verifymas_baseline convert --logs outputs/external/whowhen_main \
+    --out outputs/external/verifymas_main.jsonl
+python -m experiments.verifymas_baseline run --repo <VerifyMAS> \
+    --input outputs/external/verifymas_main.jsonl --cache outputs/external/verifymas_main
+python -m experiments.verifymas_baseline score --input outputs/external/verifymas_main.jsonl \
+    --cache outputs/external/verifymas_main --out outputs/experiments/verifymas_main.json
+python -m experiments.dcfa_baseline --repo <DCFA>/Automated_FA \
+    --logs outputs/external/whowhen_main --name main --work outputs/external/dcfa_runs \
+    --out outputs/experiments/dcfa_main.json
+```
+
+VerifyMAS-7B is the same `score` step over the output of the authors' script for their fine-tuned
+verifier (`--predictions <file>.jsonl` in place of `--cache`).
+
+**DoVer-style.** A re-implementation of DoVer's hypothesize, intervene and re-execute loop on AXE:
+
+```bash
+python -m experiments.dover_baseline --bench data/axebench.json --split main \
+    --out outputs/experiments/dover_main.json
+```
+
 **Aspects.** `rescore_aspects.py` recomputes the aspect evaluation of a finished run without
 changing its predictions.
 
@@ -151,6 +194,18 @@ python -m experiments.reselect outputs/experiments/abl_flat.json
 python -m experiments.summarize_ablation full=outputs/experiments/main_final.json \
     flat=outputs/experiments/abl_flat_final.json single_round=... random=...
 ```
+
+**Localizer prompt.** `APEX_ABLATION=localizer_no_rules` removes the list of symptoms from the
+localizer's prompt and `APEX_ABLATION=localizer_plain` removes all guidance on unit kinds. Both are
+applied to the saved diagnoses of a finished run with `reselect.py`:
+
+```bash
+APEX_ABLATION=localizer_plain python -m experiments.reselect outputs/experiments/main.json \
+    --out outputs/experiments/main_localizer_plain.json
+```
+
+**Uncertainty.** `APEX_ABLATION=mean_entropy` replaces the uncertainty of an assertion by the
+entropy of its posterior mean; it is evaluated like the other ablations.
 
 **Cost.** `APEX_TOP_K` sets the number of probes selected per round (B) and `APEX_MAX_ROUNDS` caps
 the number of rounds; token usage is recorded in every output file.
@@ -173,6 +228,24 @@ APEX_WORKFLOW_PATH=marble/coding_workflow_chain.json python -m experiments.eval_
     --bench outputs/axebench/rob_chain.json --out outputs/experiments/rob_chain.json
 python -m experiments.summarize_robustness chain=outputs/experiments/rob_chain_final.json ...
 ```
+
+**Unperturbed workflows.** `eval_healthy.py` examines the workflow with nothing perturbed, against
+the rubric of a perturbed run (`APEX_RUBRIC_CACHE`, which `eval_axebench.py` writes when the variable
+is set). `abstain.py` then measures how well the failure scores separate unperturbed from perturbed
+examinations (AUROC) and how often APEX names no unit, either with a threshold on the failure score
+chosen on a quarter of the examinations (`--threshold`) or with a localizer prompt that allows an
+empty answer (`--closing`):
+
+```bash
+APEX_RUBRIC_CACHE=outputs/experiments/rubric.pkl python -m experiments.eval_healthy --n 40 \
+    --out outputs/experiments/healthy_main.json
+python -m experiments.abstain --perturbed outputs/experiments/main_final.json \
+    --healthy outputs/experiments/healthy_main.json --threshold --part test
+```
+
+`judge_dump.py --healthy N` records the judgments of such examinations, and
+`judge_sheet.py build --fails 15 --holds 5` builds the blind sheet on which annotators check the
+weaknesses APEX reports there.
 
 **Validation.** `judge_dump.py` records every verdict of the assertion judge on a few instances;
 `judge_sheet.py`, `bench_sheet.py` and `aspect_sheet.py` build blind labelling sheets for the

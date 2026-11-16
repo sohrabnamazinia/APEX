@@ -7,6 +7,11 @@ Two commands:
             separately (judge_key.json). Whoever labels the sheet therefore sees the same
             assertion and the same trajectory the judge saw, and nothing else.
 
+            With `--fails F --holds H` the sample is instead F judgments the judge failed
+            and H it accepted, at most two per assertion, drawn from several dumps (`--dump`
+            may be repeated). This is the sheet for the examinations of an unperturbed
+            workflow: the failed judgments are the weaknesses APEX reports there.
+
     score   read the labels (judge_labels.json: {item_id: holds|fails|n/a}) and report
             agreement with the judge, overall and per unit kind, with Cohen's kappa.
 
@@ -30,10 +35,15 @@ KEY = "outputs/experiments/judge_key.json"
 STEP_CHARS = 8000
 
 
-def build(dump_path: str, n: int, seed: int, sheet_path: str, key_path: str) -> None:
-    d = json.load(open(dump_path))
+def build(dump_paths: list, n: int, seed: int, sheet_path: str, key_path: str,
+          fails: int = 0, holds: int = 0) -> None:
+    runs = []
+    for path in dump_paths:
+        for run in json.load(open(path))["runs"]:
+            runs.append({**run, "instance": f"{os.path.basename(path)}::{run['instance']}"
+                         if len(dump_paths) > 1 else run["instance"]})
     items = []
-    for run in d["runs"]:
+    for run in runs:
         for j in run["judgments"]:
             probe = j.get("probe") or {}
             if not probe.get("steps"):
@@ -52,23 +62,38 @@ def build(dump_path: str, n: int, seed: int, sheet_path: str, key_path: str) -> 
                 "_verdict": j["verdict"],
             })
 
-    # Stratify over (unit kind, verdict) so the sample is not dominated by the verdict the
-    # judge returns most often, then fill the remainder at random.
     rng = random.Random(seed)
-    buckets = defaultdict(list)
-    for it in items:
-        buckets[(it["unit_kind"], it["_verdict"])].append(it)
-    for b in buckets.values():
-        rng.shuffle(b)
-    chosen, keys = [], sorted(buckets)
-    per = max(1, n // max(1, len(keys)))
-    for k in keys:
-        chosen.extend(buckets[k][:per])
-    if len(chosen) < n:
-        rest = [it for it in items if it not in chosen]
-        rng.shuffle(rest)
-        chosen.extend(rest[: n - len(chosen)])
-    chosen = chosen[:n]
+    if fails or holds:
+        # A fixed number per verdict, spread over assertions: at most two judgments of the
+        # same assertion, so that one recurring finding does not fill the sheet.
+        chosen = []
+        for verdict, want in (("fails", fails), ("holds", holds)):
+            pool = [it for it in items if it["_verdict"] == verdict]
+            rng.shuffle(pool)
+            seen: Counter = Counter()
+            for it in pool:
+                if sum(c["_verdict"] == verdict for c in chosen) == want:
+                    break
+                if seen[(it["unit"], it["assertion"])] < 2:
+                    seen[(it["unit"], it["assertion"])] += 1
+                    chosen.append(it)
+    else:
+        # Stratify over (unit kind, verdict) so the sample is not dominated by the verdict
+        # the judge returns most often, then fill the remainder at random.
+        buckets = defaultdict(list)
+        for it in items:
+            buckets[(it["unit_kind"], it["_verdict"])].append(it)
+        for b in buckets.values():
+            rng.shuffle(b)
+        chosen, keys = [], sorted(buckets)
+        per = max(1, n // max(1, len(keys)))
+        for k in keys:
+            chosen.extend(buckets[k][:per])
+        if len(chosen) < n:
+            rest = [it for it in items if it not in chosen]
+            rng.shuffle(rest)
+            chosen.extend(rest[: n - len(chosen)])
+        chosen = chosen[:n]
     rng.shuffle(chosen)
 
     key = {it["item_id"]: it.pop("_verdict") for it in chosen}
@@ -123,8 +148,10 @@ if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     sub = ap.add_subparsers(dest="cmd", required=True)
     b = sub.add_parser("build")
-    b.add_argument("--dump", required=True)
+    b.add_argument("--dump", required=True, action="append")
     b.add_argument("--n", type=int, default=50)
+    b.add_argument("--fails", type=int, default=0)
+    b.add_argument("--holds", type=int, default=0)
     b.add_argument("--seed", type=int, default=13)
     b.add_argument("--sheet", default=SHEET)
     b.add_argument("--key", default=KEY)
@@ -134,6 +161,6 @@ if __name__ == "__main__":
     s.add_argument("--key", default=KEY)
     a = ap.parse_args()
     if a.cmd == "build":
-        build(a.dump, a.n, a.seed, a.sheet, a.key)
+        build(a.dump, a.n, a.seed, a.sheet, a.key, a.fails, a.holds)
     else:
         score(a.labels, a.sheet, a.key)
