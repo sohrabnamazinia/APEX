@@ -1,5 +1,7 @@
 # APEX: Adaptive Progressive Examination of Agentic Workflows
 
+![APEX in 60 seconds](assets/apex-teaser.gif)
+
 APEX localizes weaknesses in LLM-based agentic workflows at the level of their units (agents,
 channels, shared memory and tools) and identifies the aspect in which each weak unit is weak. It
 does so before a failure occurs, by examining the workflow instead of reading a failed trajectory:
