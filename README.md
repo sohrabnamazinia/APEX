@@ -1,4 +1,11 @@
-# APEX: Adaptive Progressive Examination of Agentic Workflows
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/logo-dark.svg">
+    <img src="assets/logo.svg" alt="APEX" width="320">
+  </picture>
+</p>
+
+<h1 align="center">Adaptive Progressive Examination of Agentic Workflows</h1>
 
 ![APEX in 60 seconds](assets/apex-teaser.gif)
 
